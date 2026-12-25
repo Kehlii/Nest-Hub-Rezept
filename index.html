@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14110f">
+<title>Hub-Rezepte</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 640px; padding: 16px; background: #14110f; color: #f6efe6; font: 16px/1.45 Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; }
+  h1 { flex: 1; font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 28px 0 8px; }
+  google-cast-launcher { width: 48px; height: 48px; padding: 10px; border: 0; background: none; --connected-color: #ffb866; --disconnected-color: #f6efe6; cursor: pointer; }
+  label { display: block; margin: 14px 0 4px; }
+  input[type=text], textarea { width: 100%; padding: 12px; font: inherit; color: inherit; background: #241f1b; border: 1px solid #5c5046; border-radius: 8px; }
+  textarea { min-height: 220px; resize: vertical; }
+  button { min-height: 48px; padding: 0 16px; font: inherit; color: inherit; background: #342c26; border: 1px solid #5c5046; border-radius: 8px; cursor: pointer; }
+  button.main { background: #ffb866; border-color: #ffb866; color: #14110f; font-weight: bold; }
+  button:disabled { opacity: .45; }
+  .row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .row .main { flex: 1; }
+  [hidden] { display: none !important; }
+  #status { min-height: 1.45em; margin: 12px 0; color: #d8c9b6; }
+  #pager span { flex: 1; text-align: center; }
+  #frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; overflow: hidden; border-radius: 8px; border: 1px solid #5c5046; }
+  #preview { position: absolute; top: 0; left: 0; width: 1024px; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 8px; margin-bottom: 8px; }
+  li button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 48px; }
+  .check input { width: 22px; height: 22px; }
+  summary { min-height: 48px; padding: 12px 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hub-Rezepte</h1>
+  <google-cast-launcher aria-label="Mit Nest Hub verbinden"></google-cast-launcher>
+</header>
+
+<label for="title">Titel</label>
+<input type="text" id="title" autocomplete="off">
+<label for="text">Text</label>
+<textarea id="text" placeholder="Zutaten:&#10;- 200 g Mehl&#10;- 2 Eier&#10;&#10;Zubereitung:&#10;Alles verrühren."></textarea>
+
+<div class="row">
+  <button class="main" id="send">Auf dem Hub anzeigen</button>
+  <button id="save">Speichern</button>
+</div>
+<p id="status" role="status"></p>
+
+<div class="row" id="pager" hidden>
+  <button id="prev">Zurück</button><span id="pageInfo"></span><button id="next">Weiter</button>
+</div>
+
+<h2>Vorschau</h2>
+<div id="frame"><iframe id="preview" src="receiver.html?preview" title="Vorschau der Hub-Anzeige"></iframe></div>
+
+<h2>Gespeichert</h2>
+<p id="empty">Noch nichts gespeichert.</p>
+<ul id="list"></ul>
+
+<details id="settings">
+  <summary>Einstellungen</summary>
+  <label for="appId">Cast Application ID</label>
+  <input type="text" id="appId" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <label class="check"><input type="checkbox" id="awake"> Hub wachhalten (experimentell)</label>
+  <button id="saveSettings">Einstellungen übernehmen</button>
+</details>
+
+<script>
+(function () {
+  var NS = 'urn:x-cast:de.hubrezepte.text';
+  var $ = function (id) { return document.getElementById(id); };
+  var load = function (k, d) { try { return JSON.parse(localStorage.getItem('hub.' + k)) || d; } catch (e) { return d; } };
+  var store = function (k, v) { localStorage.setItem('hub.' + k, JSON.stringify(v)); };
+  var recipes = load('recipes', []), draft = load('draft', { title: '', text: '' });
+  var settings = load('settings', { appId: '', awake: false });
+  var ready = false, page = 0, pages = 1, timer;
+
+  function say(s) { $('status').textContent = s; }
+  function session() { return ready ? cast.framework.CastContext.getInstance().getCurrentSession() : null; }
+  function message() {
+    return { type: 'show', title: $('title').value.trim(), text: $('text').value, keepAwake: settings.awake };
+  }
+
+  function showStatus(s) {
+    page = s.page; pages = s.pages;
+    $('pager').hidden = pages < 2;
+    $('pageInfo').textContent = 'Seite ' + (page + 1) + ' von ' + pages;
+    $('prev').disabled = page === 0;
+    $('next').disabled = page === pages - 1;
+  }
+
+  // Vorschau: dieselbe Empfängerseite, nur verkleinert.
+  function toPreview(m) { $('preview').contentWindow.postMessage(m, location.origin); }
+  function refresh() { if ($('text').value.trim() || $('title').value.trim()) toPreview(message()); }
+  function scale() { $('preview').style.transform = 'scale(' + $('frame').clientWidth / 1024 + ')'; }
+  window.addEventListener('resize', scale);
+  window.addEventListener('message', function (e) {
+    if (e.origin === location.origin && e.source === $('preview').contentWindow && !session()) showStatus(e.data);
+  });
+  $('preview').addEventListener('load', refresh);
+
+  function edited() {
+    store('draft', { title: $('title').value, text: $('text').value });
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 250);
+  }
+  $('title').addEventListener('input', edited);
+  $('text').addEventListener('input', edited);
+
+  function sendShow() {
+    var s = session(), m = message();
+    if (!s) return;
+    if (!m.text.trim()) { say('Verbunden. Füge jetzt einen Text ein.'); return; }
+    if (new Blob([JSON.stringify(m)]).size > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
+    s.sendMessage(NS, m).then(function () { say('Wird auf dem Hub angezeigt.'); },
+      function (e) { say('Senden fehlgeschlagen (' + e + '). Bitte neu verbinden.'); });
+  }
+
+  $('send').onclick = function () {
+    if (!$('text').value.trim()) { say('Füge zuerst einen Text ein.'); return; }
+    if (!settings.appId) { say('Trage zuerst in den Einstellungen deine Cast Application ID ein.'); $('settings').open = true; return; }
+    if (!ready) { say('Casten ist nicht bereit. Öffne die Seite in Chrome auf Android.'); return; }
+    if (session()) { sendShow(); return; }
+    // Nach dem Verbinden sendet der Sitzungs-Listener den Text.
+    cast.framework.CastContext.getInstance().requestSession().catch(function (e) {
+      say(e === 'cancel' ? 'Verbindung abgebrochen.' : 'Verbindung fehlgeschlagen (' + e + ').');
+    });
+  };
+
+  function go(n) {
+    var m = { type: 'page', page: n }, s = session();
+    toPreview(m);
+    if (s) s.sendMessage(NS, m).catch(function (e) { say('Blättern fehlgeschlagen (' + e + ').'); });
+  }
+  $('prev').onclick = function () { go(page - 1); };
+  $('next').onclick = function () { go(page + 1); };
+
+  function drawList() {
+    $('empty').hidden = recipes.length > 0;
+    $('list').textContent = '';
+    recipes.forEach(function (r) {
+      var li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
+      open.textContent = r.title;
+      open.onclick = function () {
+        $('title').value = r.title; $('text').value = r.text; edited();
+        say('„' + r.title + '“ geladen.'); window.scrollTo(0, 0);
+      };
+      del.textContent = 'Löschen';
+      del.setAttribute('aria-label', r.title + ' löschen');
+      del.onclick = function () {
+        if (!confirm('„' + r.title + '“ löschen?')) return;
+        recipes = recipes.filter(function (x) { return x !== r; });
+        store('recipes', recipes); drawList();
+      };
+      li.append(open, del); $('list').appendChild(li);
+    });
+  }
+  $('save').onclick = function () {
+    var title = $('title').value.trim(), text = $('text').value;
+    if (!title || !text.trim()) { say('Zum Speichern brauchst du Titel und Text.'); return; }
+    var old = recipes.find(function (r) { return r.title === title; });
+    if (old && old.text !== text && !confirm('„' + title + '“ gibt es schon. Überschreiben?')) return;
+    if (old) old.text = text; else recipes.push({ title: title, text: text });
+    recipes.sort(function (a, b) { return a.title.localeCompare(b.title, 'de'); });
+    store('recipes', recipes); drawList(); say('Gespeichert.');
+  };
+
+  $('saveSettings').onclick = function () {
+    var id = $('appId').value.trim().toUpperCase();
+    if (id && !/^[0-9A-F]{8}$/.test(id)) { say('Die Application ID hat 8 Zeichen (0–9, A–F).'); window.scrollTo(0, 0); return; }
+    store('settings', { appId: id, awake: $('awake').checked });
+    location.reload();
+  };
+
+  window.__onGCastApiAvailable = function (available) {
+    if (!available) { say('Casten wird von diesem Browser nicht unterstützt.'); return; }
+    var ctx = cast.framework.CastContext.getInstance(), S = cast.framework.SessionState;
+    ctx.setOptions({ receiverApplicationId: settings.appId, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+    ready = true;
+    ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
+      if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) {
+        var s = session();
+        s.addMessageListener(NS, function (ns, data) { showStatus(JSON.parse(data)); });
+        if (e.sessionState === S.SESSION_STARTED) sendShow();
+        else { say('Wieder mit dem Hub verbunden.'); s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
+      } else if (e.sessionState === S.SESSION_ENDED) { say('Verbindung zum Hub beendet.'); refresh(); }
+    });
+  };
+
+  $('title').value = draft.title; $('text').value = draft.text;
+  $('appId').value = settings.appId; $('awake').checked = settings.awake;
+  drawList(); scale(); refresh();
+  if (settings.appId) {
+    var script = document.createElement('script');
+    script.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+    script.onerror = function () { say('Die Cast-Bibliothek konnte nicht geladen werden. Bist du online?'); };
+    document.head.appendChild(script);
+  } else say('Zum Casten fehlt noch die Application ID (siehe Einstellungen). Die Vorschau geht schon.');
+})();
+</script>
+</body>
+</html>

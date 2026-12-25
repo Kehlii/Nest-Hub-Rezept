@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub-Rezepte Empfänger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #14110f; color: #f6efe6; font-family: Roboto, "Noto Sans", sans-serif; }
+  body { display: flex; flex-direction: column; padding: 24px 36px; }
+  header { display: flex; align-items: baseline; margin-bottom: 14px; }
+  header[hidden] { display: none; }
+  h1 { flex: 1; font-size: 34px; line-height: 1.2; color: #ffb866; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #page { font-size: 24px; color: #c9bba9; margin-left: 24px; }
+  #view { flex: 1; min-height: 0; overflow: hidden; }
+  /* Feste Höhe + column-fill:auto: Überlauf wird zu weiteren Spalten nach rechts, also zu Seiten. */
+  #text { height: 100%; column-gap: 40px; column-fill: auto; line-height: 1.35; overflow-wrap: anywhere; }
+  #text p { min-height: 0.6em; orphans: 1; widows: 1; }
+  #text p.head { font-weight: bold; color: #ffb866; break-after: avoid; }
+  #text p.item { padding-left: 1em; text-indent: -1em; }
+</style>
+</head>
+<body>
+<header hidden><h1 id="title"></h1><span id="page"></span></header>
+<div id="view"><div id="text"></div></div>
+<script>
+(function () {
+  var NS = 'urn:x-cast:de.hubrezepte.text';
+  var MAX_FONT = 60, MIN_FONT = 26, GAP = 40;
+  var preview = location.search.indexOf('preview') !== -1;
+  var header = document.querySelector('header');
+  var titleEl = document.getElementById('title');
+  var pageEl = document.getElementById('page');
+  var view = document.getElementById('view');
+  var text = document.getElementById('text');
+  var page = 0, pages = 1, audio = null;
+  var report = function () {};
+
+  function setLayout(cols, font) {
+    text.style.columnCount = cols;
+    text.style.fontSize = font + 'px';
+  }
+  function fits() { return text.scrollWidth <= text.clientWidth + 1; }
+  function largestFont(cols) {
+    for (var f = MAX_FONT; f >= MIN_FONT; f -= 2) {
+      setLayout(cols, f);
+      if (fits()) return f;
+    }
+    return 0;
+  }
+
+  function layout() {
+    text.style.transform = 'none';
+    var one = largestFont(1), two = largestFont(2);
+    pages = 1;
+    if (one || two) {
+      if (one >= two) setLayout(1, one); else setLayout(2, two);
+    } else {
+      setLayout(2, MIN_FONT);
+      pages = Math.ceil((text.scrollWidth + GAP - 1) / (text.clientWidth + GAP));
+    }
+    showPage(page);
+  }
+
+  function showPage(n) {
+    page = Math.max(0, Math.min(pages - 1, n));
+    text.style.transform = 'translateX(' + (-page * (view.clientWidth + GAP)) + 'px)';
+    pageEl.textContent = pages > 1 ? (page + 1) + ' / ' + pages : '';
+    report({ page: page, pages: pages });
+  }
+
+  function render(title, body) {
+    titleEl.textContent = title || '';
+    header.hidden = false;
+    text.textContent = '';
+    body.trim().split(/\r?\n/).forEach(function (raw) {
+      var line = raw.trim(), p = document.createElement('p');
+      if (/^#+\s+/.test(line)) { p.className = 'head'; line = line.replace(/^#+\s+/, ''); }
+      else if (/:$/.test(line)) p.className = 'head';
+      else if (/^[-*•]\s+/.test(line)) { p.className = 'item'; line = '• ' + line.replace(/^[-*•]\s+/, ''); }
+      p.textContent = line;
+      text.appendChild(p);
+    });
+    page = 0;
+    layout();
+  }
+
+  // Experimentell: lautlose Tonschleife gegen den Timeout des Hubs.
+  function silentWav() {
+    var rate = 8000, n = rate * 10, b = new ArrayBuffer(44 + n), v = new DataView(b);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(b, 44).fill(128);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  function setKeepAwake(on) {
+    if (preview) return;
+    if (on && !audio) { audio = new Audio(silentWav()); audio.loop = true; }
+    if (!audio) return;
+    if (on) audio.play().catch(function (e) { console.warn('Wachhalten:', e); });
+    else audio.pause();
+  }
+
+  function handle(m) {
+    if (!m) return;
+    if (m.type === 'show') { setKeepAwake(!!m.keepAwake); render(String(m.title || ''), String(m.text || '')); }
+    else if (m.type === 'page') showPage(Number(m.page) || 0);
+    else if (m.type === 'status') report({ page: page, pages: pages });
+  }
+
+  window.addEventListener('resize', layout);
+  text.textContent = 'Bereit. Schick einen Text vom Handy.';
+  layout();
+
+  if (preview) {
+    report = function (s) { parent.postMessage(s, location.origin); };
+    window.addEventListener('message', function (e) {
+      if (e.origin === location.origin) handle(e.data);
+    });
+    return;
+  }
+
+  var script = document.createElement('script');
+  script.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+  script.onload = function () {
+    var context = cast.framework.CastReceiverContext.getInstance();
+    var options = new cast.framework.CastReceiverOptions();
+    options.disableIdleTimeout = true;
+    options.customNamespaces = {};
+    options.customNamespaces[NS] = cast.framework.system.MessageType.JSON;
+    context.addCustomMessageListener(NS, function (e) { handle(e.data); });
+    report = function (s) {
+      if (context.getSenders().length) context.sendCustomMessage(NS, undefined, s);
+    };
+    context.start(options);
+  };
+  document.head.appendChild(script);
+})();
+</script>
+</body>
+</html>
