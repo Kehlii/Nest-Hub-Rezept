@@ -34,3 +34,7 @@ Falls DashCast ausfällt oder die Anzeige zu früh verschwindet:
 2. **Add New Application → Custom Receiver** mit `https://kehlii.github.io/Nest-Hub-Rezept/receiver.html` anlegen.
 3. **Add New Device** mit der Seriennummer des Hubs wählen, warten, bis er bereit ist, und ihn neu starten.
 4. Die Application ID auf der Handy-Seite unter **Einstellungen** eintragen. Dort lässt sich dann auch **Hub wachhalten** einschalten.
+
+## Schrift
+
+Figtree, SIL Open Font License (siehe `fonts/LICENSE.txt`).

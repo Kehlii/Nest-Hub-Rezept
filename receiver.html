@@ -5,39 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hub-Rezepte Empfänger</title>
 <style>
+  @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 100%; overflow: hidden; background: #121212; color: #f2f2f2; font-family: Roboto, "Noto Sans", sans-serif; }
-  body { display: flex; touch-action: none; user-select: none; -webkit-user-select: none; }
-  main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px 24px 36px; }
-  header { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #444444; }
-  h1 { font-size: 34px; line-height: 1.2; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #000000; color: #ffffff; font-family: Figtree, Roboto, sans-serif; }
+  body { display: flex; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px 24px 40px; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 36px; font-weight: 700; line-height: 44px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #view { flex: 1; min-height: 0; overflow: hidden; }
   /* Feste Höhe + column-fill:auto: Überlauf wird zu weiteren Spalten nach rechts, also zu Seiten. */
   #text { height: 100%; column-gap: 40px; column-fill: auto; line-height: 1.35; overflow-wrap: anywhere; }
   #text p { min-height: 0.6em; orphans: 1; widows: 1; }
-  p.head { font-weight: bold; color: #ffffff; break-after: avoid; }
+  p.head { font-weight: 700; break-after: avoid; }
   #text p.item { padding-left: 1em; text-indent: -1em; }
   #text p.num { padding-left: 1.5em; margin-bottom: 0.3em; position: relative; }
-  #text p.num span { position: absolute; left: 0; font-weight: bold; color: #8fb0e6; }
+  #text p.num span { position: absolute; left: 0; font-weight: 700; color: #9e9e9e; }
   nav { display: flex; align-items: center; margin-top: 14px; }
-  nav button { width: 104px; height: 64px; border: 1px solid #4a6ca6; border-radius: 12px; background: #24447a; color: #ffffff; padding: 0; }
-  nav button:active { background: #3f66a8; }
-  nav button:disabled { background: #1e1e1e; border-color: #444444; color: #6e6e6e; }
-  nav svg { display: block; width: 36px; height: 36px; margin: auto; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  nav div { flex: 1; min-width: 0; padding: 0 24px; text-align: center; }
-  #page { font-size: 24px; color: #d0d0d0; }
-  #bar { height: 6px; margin-top: 8px; border-radius: 3px; background: #3a3a3a; overflow: hidden; }
-  #fill { height: 100%; border-radius: 3px; background: #8fb0e6; }
-  aside { display: flex; flex-direction: column; padding: 24px 24px 24px 28px; background: #15233d; border-left: 2px solid #34486b; }
-  aside h2 { font-size: 26px; line-height: 41px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #34486b; color: #ffffff; }
+  nav button { width: 72px; height: 72px; padding: 0; border: 2px solid #ffffff; border-radius: 50%; background: #ffffff; color: #000000; }
+  nav #prev { background: transparent; color: #ffffff; }
+  nav button:active { background: #bdbdbd; color: #000000; }
+  nav #prev:disabled, nav #next:disabled { background: transparent; border-color: #3a3a3a; color: #5c5c5c; }
+  nav svg { display: block; width: 34px; height: 34px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  #progress { flex: 1; min-width: 0; padding: 0 28px; text-align: center; }
+  #page { font-size: 24px; font-weight: 500; color: #cfcfcf; }
+  #bar { height: 4px; margin-top: 10px; border-radius: 2px; background: #333333; overflow: hidden; }
+  #fill { height: 100%; border-radius: 2px; background: #ffffff; }
+  aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid #4a4a4a; }
+  aside h2 { font-size: 26px; font-weight: 700; line-height: 44px; margin-bottom: 12px; }
   #ingredients { flex: 1; min-height: 0; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
   #ingredients p { position: relative; padding: 0.22em 0 0.22em 0.95em; }
-  #ingredients p:not(.head)::before { content: "•"; position: absolute; left: 0; font-weight: bold; color: #8fb0e6; }
+  #ingredients p:not(.head)::before { content: "•"; position: absolute; left: 0; color: #9e9e9e; }
   #ingredients.tight { line-height: 1.2; }
   #ingredients.tight p { padding-top: 0.06em; padding-bottom: 0.06em; }
   #ingredients p.head { padding-left: 0; padding-top: 0.6em; }
   #ingredients p.head:first-child { padding-top: 0; }
-  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -46,7 +48,7 @@
   <div id="view"><div id="text"></div></div>
   <nav hidden>
     <button id="prev" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button>
-    <div><span id="page"></span><div id="bar" style="padding:0"><div id="fill" style="padding:0"></div></div></div>
+    <div id="progress"><span id="page"></span><div id="bar"><div id="fill"></div></div></div>
     <button id="next" aria-label="Weiter"><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
   </nav>
 </main>
@@ -249,14 +251,25 @@
   });
 
   window.addEventListener('resize', layout);
-  if (fromHash()) { window.addEventListener('hashchange', fromHash); return; }
+
+  // Erst mit geladener Schrift umbrechen, sonst stimmen Größe und Seitenzahl nicht.
+  var fontReady = Promise.race([
+    Promise.all([document.fonts.load('400 20px Figtree'), document.fonts.load('700 20px Figtree')]),
+    new Promise(function (done) { setTimeout(done, 3000); })
+  ]).catch(function () {});
+
+  if (location.hash.indexOf('#d=') === 0) {
+    fontReady.then(fromHash);
+    window.addEventListener('hashchange', fromHash);
+    return;
+  }
   text.textContent = 'Bereit. Schick einen Text vom Handy.';
   layout();
 
   if (preview) {
     report = function (s) { parent.postMessage(s, location.origin); };
     window.addEventListener('message', function (e) {
-      if (e.origin === location.origin) handle(e.data);
+      if (e.origin === location.origin) fontReady.then(function () { handle(e.data); });
     });
     return;
   }
@@ -269,7 +282,7 @@
     options.disableIdleTimeout = true;
     options.customNamespaces = {};
     options.customNamespaces[NS] = cast.framework.system.MessageType.JSON;
-    context.addCustomMessageListener(NS, function (e) { handle(e.data); });
+    context.addCustomMessageListener(NS, function (e) { fontReady.then(function () { handle(e.data); }); });
     report = function (s) {
       if (context.getSenders().length) context.sendCustomMessage(NS, undefined, s);
     };
