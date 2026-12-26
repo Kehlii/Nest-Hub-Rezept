@@ -24,7 +24,7 @@
   /* Das Cast-System legt dieses Element über die Seite; es schluckt sonst jede Berührung. */
   touch-controls { display: none !important; pointer-events: none !important; }
   /* Im DashCast-Rahmen kommen keine Berührungen an, dort wären Pfeile nutzlos. */
-  .remote nav button { display: none; }
+  .remote nav button, .remote #toggle { display: none; }
   .remote #progress { padding: 0; }
   nav { display: flex; align-items: center; margin-top: 14px; }
   nav button { width: 72px; height: 72px; padding: 0; border: 2px solid #ffffff; border-radius: 50%; background: #ffffff; color: #000000; }
@@ -38,6 +38,11 @@
   #fill { height: 100%; border-radius: 2px; background: #ffffff; }
   aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid #4a4a4a; }
   aside h2 { font-size: 26px; font-weight: 700; line-height: 44px; margin-bottom: 12px; }
+  #toggle { position: fixed; top: 16px; right: 20px; width: 60px; height: 60px; padding: 0; border: 2px solid #757575; border-radius: 50%; background: #000000; color: #ffffff; }
+  #toggle:active { background: #bdbdbd; color: #000000; }
+  #toggle svg { display: block; width: 28px; height: 28px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .collapsed #toggle svg { transform: rotate(180deg); }
+  .collapsed header { padding-right: 64px; }
   #ingredients { flex: 1; min-height: 0; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
   #ingredients p { position: relative; padding: 0.22em 0 0.22em 0.95em; }
   #ingredients p:not(.head)::before { content: "•"; position: absolute; left: 0; color: #9e9e9e; }
@@ -58,6 +63,7 @@
   </nav>
 </main>
 <aside hidden><h2>Zutaten</h2><div id="ingredients"></div></aside>
+<button id="toggle" aria-label="Zutaten ein- oder ausblenden" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <script>
 (function () {
   var NS = 'urn:x-cast:de.hubrezepte.text';
@@ -68,6 +74,7 @@
   var pageEl = document.getElementById('page');
   var nav = document.querySelector('nav');
   var prev = document.getElementById('prev'), next = document.getElementById('next');
+  var toggle = document.getElementById('toggle'), hasList = false, collapsed = false;
   var view = document.getElementById('view');
   var aside = document.querySelector('aside');
   var ingredients = document.getElementById('ingredients');
@@ -188,14 +195,32 @@
     return blocks.map(function (b) { return b.join('\n'); });
   }
 
+  function showList() {
+    aside.hidden = !hasList || collapsed;
+    document.body.classList.toggle('collapsed', hasList && collapsed);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+  }
+
+  // Ohne Zutaten ist mehr Platz, die Seitenzahl kann sich ändern: ungefähr an der Stelle bleiben.
+  function toggleList() {
+    var done = page / pages;
+    collapsed = !collapsed;
+    showList();
+    layout();
+    if (!steps.length) showPage(Math.floor(done * pages + 0.001));
+  }
+
   function render(m) {
     var list = String(m.ingredients || '').trim();
     body = String(m.text || '').trim();
     if (!body) { body = list; list = ''; }
     titleEl.textContent = String(m.title || '');
     header.hidden = false;
-    aside.hidden = !list;
-    document.body.className = m.remote ? 'remote' : '';
+    hasList = !!list;
+    toggle.hidden = !hasList;
+    document.body.classList.toggle('remote', !!m.remote);
+    if (m.remote) collapsed = false;
+    showList();
     fill(ingredients, list, false);
     steps = m.stepMode ? splitSteps(body) : [];
     fill(text, body, true);
@@ -253,6 +278,7 @@
     var dx = e.clientX - start.x, dy = e.clientY - start.y, button = start.button;
     start = null;
     if (Math.abs(dx) >= 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) turn(dx < 0 ? 1 : -1);
+    else if (button === toggle) toggleList();
     else if (button) turn(button === next ? 1 : -1);
   });
 

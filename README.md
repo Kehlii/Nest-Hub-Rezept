@@ -13,7 +13,7 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 ## Rezepte eingeben
 
-- **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon.
+- **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon. Im Touch-Betrieb blendet der Pfeil oben rechts am Hub die Zutaten aus und wieder ein.
 - Ein komplettes Rezept kann ins Textfeld eingefügt werden. Mit den Überschriften `Zutaten` und `Zubereitung` wird es automatisch aufgeteilt.
 - **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit Pfeilen oder Wischen. Ausgeschaltet erscheint der ganze Text.
 - **Direkt am Hub blättern (Touch)**: Der Hub wechselt ganz zur Rezeptseite und reagiert auf Berührung. Das Handy kann dann nicht mitblättern, und für jedes neue Rezept wird der Hub neu ausgewählt. Ausgeschaltet blättert man am Handy, der Hub reagiert dann nicht auf Berührung.
