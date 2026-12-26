@@ -7,14 +7,17 @@
 <title>Hub-Rezepte</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 640px; padding: 16px; background: #14110f; color: #f6efe6; font: 16px/1.45 Roboto, sans-serif; }
+  body { margin: 0 auto; max-width: 640px; padding: 16px 16px 96px; background: #14110f; color: #f6efe6; font: 16px/1.45 Roboto, sans-serif; }
   header { display: flex; align-items: center; gap: 12px; }
   h1 { flex: 1; font-size: 22px; margin: 0; }
   h2 { font-size: 17px; margin: 28px 0 8px; }
   google-cast-launcher { width: 48px; height: 48px; padding: 10px; border: 0; background: none; --connected-color: #ffb866; --disconnected-color: #f6efe6; cursor: pointer; }
   label { display: block; margin: 14px 0 4px; }
   input[type=text], textarea { width: 100%; padding: 12px; font: inherit; color: inherit; background: #241f1b; border: 1px solid #5c5046; border-radius: 8px; }
-  textarea { min-height: 220px; resize: vertical; }
+  textarea { min-height: 200px; resize: vertical; }
+  #ingredients { min-height: 130px; }
+  #hint { margin: 6px 0 0; font-size: 14px; color: #d8c9b6; }
+  #warning { color: #ffb866; }
   button { min-height: 48px; padding: 0 16px; font: inherit; color: inherit; background: #342c26; border: 1px solid #5c5046; border-radius: 8px; cursor: pointer; }
   button.main { background: #ffb866; border-color: #ffb866; color: #14110f; font-weight: bold; }
   button:disabled { opacity: .45; }
@@ -22,6 +25,9 @@
   .row .main { flex: 1; }
   [hidden] { display: none !important; }
   #status { min-height: 1.45em; margin: 12px 0; color: #d8c9b6; }
+  #save, #new { flex: 1; }
+  #pager { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center; max-width: 640px; margin: 0 auto; padding: 10px 16px; background: #14110f; border-top: 1px solid #5c5046; }
+  #pager button { width: 96px; min-height: 56px; font-size: 26px; }
   #pager span { flex: 1; text-align: center; }
   #frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; overflow: hidden; border-radius: 8px; border: 1px solid #5c5046; }
   #preview { position: absolute; top: 0; left: 0; width: 1024px; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; }
@@ -41,23 +47,32 @@
 
 <label for="title">Titel</label>
 <input type="text" id="title" autocomplete="off">
-<label for="text">Text</label>
-<textarea id="text" placeholder="Zutaten:&#10;- 200 g Mehl&#10;- 2 Eier&#10;&#10;Zubereitung:&#10;Alles verrühren."></textarea>
+<label for="ingredients">Zutaten</label>
+<textarea id="ingredients" placeholder="200 g Mehl&#10;2 Eier&#10;300 ml Milch"></textarea>
+<label for="text">Schritte oder Text</label>
+<textarea id="text" aria-describedby="hint" placeholder="Alles verrühren.&#10;20 Minuten ruhen lassen.&#10;In Butter ausbacken."></textarea>
+<p id="hint">Du kannst hier auch ein ganzes Rezept einfügen. Stehen „Zutaten“ und „Zubereitung“ als Überschriften darin, wird es automatisch aufgeteilt.</p>
+
+<label class="check"><input type="checkbox" role="switch" id="stepMode"> Schritte einzeln anzeigen</label>
 
 <div class="row">
   <button class="main" id="send">Auf dem Hub anzeigen</button>
-  <button id="save">Speichern</button>
+</div>
+<div class="row">
+  <button id="save">Rezept speichern</button>
+  <button id="new">Neues Rezept</button>
 </div>
 <p id="status" role="status"></p>
+<p id="warning" role="status" hidden>Der Text ist zu lang für den Bildschirm und wird abgeschnitten. Bitte kürzen oder aufteilen.</p>
 
-<div class="row" id="pager" hidden>
-  <button id="prev">Zurück</button><span id="pageInfo"></span><button id="next">Weiter</button>
+<div id="pager" hidden>
+  <button id="prev" aria-label="Zurück">←</button><span id="pageInfo" aria-live="polite"></span><button id="next" aria-label="Weiter">→</button>
 </div>
 
 <h2>Vorschau</h2>
 <div id="frame"><iframe id="preview" src="receiver.html?preview" title="Vorschau der Hub-Anzeige"></iframe></div>
 
-<h2>Gespeichert</h2>
+<h2>Meine Rezepte</h2>
 <p id="empty">Noch nichts gespeichert.</p>
 <ul id="list"></ul>
 
@@ -84,21 +99,62 @@
 
   function say(s) { $('status').textContent = s; }
   function session() { return ready ? cast.framework.CastContext.getInstance().getCurrentSession() : null; }
+  function content() {
+    return { title: $('title').value.trim(), ingredients: $('ingredients').value, text: $('text').value };
+  }
+  function hasContent() { return !!($('text').value.trim() || $('ingredients').value.trim()); }
   function message() {
-    return { type: 'show', title: $('title').value.trim(), text: $('text').value, keepAwake: settings.awake };
+    return Object.assign(content(), { type: 'show', stepMode: $('stepMode').checked, page: page, keepAwake: settings.awake });
   }
 
   function showStatus(s) {
     page = s.page; pages = s.pages;
     $('pager').hidden = pages < 2;
-    $('pageInfo').textContent = 'Seite ' + (page + 1) + ' von ' + pages;
+    $('pageInfo').textContent = (s.steps ? 'Schritt ' : 'Seite ') + (page + 1) + ' von ' + pages;
     $('prev').disabled = page === 0;
     $('next').disabled = page === pages - 1;
+    $('warning').hidden = !s.overflow;
+  }
+
+  // Trennt ein komplett eingefügtes Rezept anhand seiner Überschriften.
+  function splitRecipe(full) {
+    var lines = full.split(/\r?\n/), from = -1, to = -1;
+    lines.forEach(function (l, i) {
+      l = l.trim();
+      if (from < 0 && /^(#+\s*)?zutaten(\s+(für|fuer)\b.{0,30})?\s*:?$/i.test(l)) from = i;
+      if (to < 0 && /^(#+\s*)?(zubereitung|anleitung|arbeitsschritte|schritte|so geht['’]?s)\s*:?$/i.test(l)) to = i;
+    });
+    if (from < 0 || to < 0) return null;
+    var before = lines.slice(0, Math.min(from, to));
+    var list = from < to ? lines.slice(from + 1, to) : lines.slice(from + 1);
+    var rest = from < to ? lines.slice(to + 1) : lines.slice(to + 1, from);
+    var amount = lines[from].trim().match(/(für|fuer)\b[^:]*/i);
+    if (amount) list.unshift(amount[0].trim() + ':');
+    before = before.join('\n').trim();
+    return {
+      title: before.indexOf('\n') < 0 && before.length <= 80 ? before.replace(/^#+\s*/, '') : '',
+      ingredients: list.join('\n').trim(),
+      text: ((before.indexOf('\n') < 0 && before.length <= 80 ? '' : before + '\n\n') + rest.join('\n')).trim()
+    };
+  }
+  function autoSplit() {
+    if ($('ingredients').value.trim()) return false;
+    var r = splitRecipe($('text').value);
+    if (!r || !r.ingredients) return false;
+    // Geht die Kopfzeile nicht als Titel auf, bleibt sie im Text erhalten.
+    if (r.title && $('title').value.trim() && $('title').value.trim() !== r.title) r.text = r.title + '\n\n' + r.text;
+    else if (r.title) $('title').value = r.title;
+    $('ingredients').value = r.ingredients; $('text').value = r.text;
+    return true;
+  }
+  function fillForm(r) {
+    $('title').value = r.title || ''; $('ingredients').value = r.ingredients || ''; $('text').value = r.text || '';
+    autoSplit();
   }
 
   // Vorschau: dieselbe Empfängerseite, nur verkleinert.
   function toPreview(m) { $('preview').contentWindow.postMessage(m, location.origin); }
-  function refresh() { if ($('text').value.trim() || $('title').value.trim()) toPreview(message()); }
+  function refresh() { toPreview(message()); }
   function scale() { $('preview').style.transform = 'scale(' + $('frame').clientWidth / 1024 + ')'; }
   window.addEventListener('resize', scale);
   window.addEventListener('message', function (e) {
@@ -110,12 +166,22 @@
   $('preview').addEventListener('load', refresh);
 
   function edited() {
-    store('draft', { title: $('title').value, text: $('text').value });
+    store('draft', content());
     clearTimeout(timer);
     timer = setTimeout(refresh, 250);
   }
   $('title').addEventListener('input', edited);
+  $('ingredients').addEventListener('input', edited);
   $('text').addEventListener('input', edited);
+  $('text').addEventListener('paste', function () {
+    setTimeout(function () { if (autoSplit()) { edited(); say('Zutaten und Schritte wurden getrennt.'); } }, 0);
+  });
+  $('stepMode').checked = load('stepMode', false);
+  $('stepMode').addEventListener('change', function () {
+    store('stepMode', $('stepMode').checked);
+    page = 0;
+    if (session() && hasContent()) sendShow(); else refresh();
+  });
 
   function sent(promise) {
     promise.then(function () { say('Wird auf dem Hub angezeigt.'); },
@@ -125,7 +191,7 @@
   function sendDashCast() {
     var s = session();
     if (!s) return;
-    var data = { title: $('title').value.trim(), text: $('text').value, page: page, pages: pages };
+    var data = Object.assign(content(), { stepMode: $('stepMode').checked, page: page, pages: pages });
     var url = new URL('receiver.html', location.href).href + '#d=' + encodeURIComponent(JSON.stringify(data));
     if (url.length > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
     sent(s.sendMessage(DASHCAST_NS, { url: url, force: false, reload: false, reload_time: 0 }));
@@ -134,7 +200,7 @@
   function sendShow() {
     var s = session(), m = message();
     if (!s) return;
-    if (!m.text.trim()) { say('Verbunden. Füge jetzt einen Text ein.'); return; }
+    if (!hasContent()) { say('Verbunden. Füge jetzt einen Text ein.'); return; }
     // Erst die Vorschau umbrechen lassen; ihre Antwort liefert die Seitenzahl und löst das Senden aus.
     if (!own) { clearTimeout(timer); pending = true; toPreview(m); return; }
     if (new Blob([JSON.stringify(m)]).size > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
@@ -142,7 +208,7 @@
   }
 
   $('send').onclick = function () {
-    if (!$('text').value.trim()) { say('Füge zuerst einen Text ein.'); return; }
+    if (!hasContent()) { say('Füge zuerst einen Text ein.'); return; }
     if (!ready) { say('Casten ist nicht bereit. Öffne die Seite in Chrome auf Android.'); return; }
     if (session()) { sendShow(); return; }
     // Nach dem Verbinden sendet der Sitzungs-Listener den Text.
@@ -153,12 +219,26 @@
 
   function go(n) {
     var m = { type: 'page', page: n }, s = session();
+    clearTimeout(timer);
     pending = !own && !!s;
-    toPreview(m);
+    toPreview(Object.assign(message(), { page: n }));
     if (own && s) s.sendMessage(NS, m).catch(function (e) { say('Blättern fehlgeschlagen (' + e + ').'); });
   }
   $('prev').onclick = function () { go(page - 1); };
   $('next').onclick = function () { go(page + 1); };
+
+  function mayDiscard() {
+    var c = content();
+    if (!c.title && !hasContent()) return true;
+    var saved = recipes.some(function (r) {
+      return r.title === c.title && r.text === c.text && (r.ingredients || '') === c.ingredients;
+    });
+    return saved || confirm('Der aktuelle Text ist nicht gespeichert. Trotzdem ersetzen?');
+  }
+  $('new').onclick = function () {
+    if (!mayDiscard()) return;
+    fillForm({}); page = 0; edited(); say(''); $('title').focus();
+  };
 
   function drawList() {
     $('empty').hidden = recipes.length > 0;
@@ -167,7 +247,8 @@
       var li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
       open.textContent = r.title;
       open.onclick = function () {
-        $('title').value = r.title; $('text').value = r.text; edited();
+        if (!mayDiscard()) return;
+        fillForm(r); page = 0; edited();
         say('„' + r.title + '“ geladen.'); window.scrollTo(0, 0);
       };
       del.textContent = 'Löschen';
@@ -181,13 +262,13 @@
     });
   }
   $('save').onclick = function () {
-    var title = $('title').value.trim(), text = $('text').value;
-    if (!title || !text.trim()) { say('Zum Speichern brauchst du Titel und Text.'); return; }
+    var c = content(), title = c.title;
+    if (!title || !hasContent()) { say('Zum Speichern brauchst du einen Titel und Zutaten oder Text.'); return; }
     var old = recipes.find(function (r) { return r.title === title; });
-    if (old && old.text !== text && !confirm('„' + title + '“ gibt es schon. Überschreiben?')) return;
-    if (old) old.text = text; else recipes.push({ title: title, text: text });
+    if (old && (old.text !== c.text || (old.ingredients || '') !== c.ingredients) && !confirm('„' + title + '“ gibt es schon. Überschreiben?')) return;
+    if (old) Object.assign(old, c); else recipes.push(c);
     recipes.sort(function (a, b) { return a.title.localeCompare(b.title, 'de'); });
-    store('recipes', recipes); drawList(); say('Gespeichert.');
+    store('recipes', recipes); drawList(); say('„' + title + '“ gespeichert.');
   };
 
   $('saveSettings').onclick = function () {
@@ -212,7 +293,7 @@
     });
   };
 
-  $('title').value = draft.title; $('text').value = draft.text;
+  fillForm(draft);
   $('appId').value = settings.appId; $('awake').checked = settings.awake;
   drawList(); scale(); refresh();
   var script = document.createElement('script');

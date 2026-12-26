@@ -7,33 +7,46 @@
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; background: #14110f; color: #f6efe6; font-family: Roboto, "Noto Sans", sans-serif; }
-  body { display: flex; flex-direction: column; padding: 24px 36px; }
+  body { display: flex; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px 24px 36px; }
   header { display: flex; align-items: baseline; margin-bottom: 14px; }
-  header[hidden] { display: none; }
-  h1 { flex: 1; font-size: 34px; line-height: 1.2; color: #ffb866; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #page { font-size: 24px; color: #c9bba9; margin-left: 24px; }
+  h1 { flex: 1; min-width: 0; font-size: 34px; line-height: 1.2; color: #ffb866; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #page { font-size: 24px; color: #c9bba9; margin-left: 24px; white-space: nowrap; }
   #view { flex: 1; min-height: 0; overflow: hidden; }
   /* Feste Höhe + column-fill:auto: Überlauf wird zu weiteren Spalten nach rechts, also zu Seiten. */
   #text { height: 100%; column-gap: 40px; column-fill: auto; line-height: 1.35; overflow-wrap: anywhere; }
   #text p { min-height: 0.6em; orphans: 1; widows: 1; }
-  #text p.head { font-weight: bold; color: #ffb866; break-after: avoid; }
+  p.head { font-weight: bold; color: #ffb866; break-after: avoid; }
   #text p.item { padding-left: 1em; text-indent: -1em; }
+  aside { display: flex; flex-direction: column; padding: 24px 24px 24px 28px; background: #241f1b; border-left: 2px solid #5c5046; }
+  aside h2 { font-size: 26px; line-height: 1.2; margin-bottom: 12px; color: #ffb866; }
+  #ingredients { flex: 1; min-height: 0; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
+  #ingredients p { padding: 0.22em 0; }
+  #ingredients.tight { line-height: 1.2; }
+  #ingredients.tight p { padding: 0.06em 0; }
+  #ingredients p.head { padding-top: 0.6em; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<header hidden><h1 id="title"></h1><span id="page"></span></header>
-<div id="view"><div id="text"></div></div>
+<main>
+  <header hidden><h1 id="title"></h1><span id="page"></span></header>
+  <div id="view"><div id="text"></div></div>
+</main>
+<aside hidden><h2>Zutaten</h2><div id="ingredients"></div></aside>
 <script>
 (function () {
   var NS = 'urn:x-cast:de.hubrezepte.text';
-  var MAX_FONT = 60, MIN_FONT = 26, TINY_FONT = 14, GAP = 40;
+  var MAX_FONT = 60, STEP_FONT = 52, MIN_FONT = 26, TINY_FONT = 14, GAP = 40;
   var preview = location.search.indexOf('preview') !== -1;
   var header = document.querySelector('header');
   var titleEl = document.getElementById('title');
   var pageEl = document.getElementById('page');
   var view = document.getElementById('view');
+  var aside = document.querySelector('aside');
+  var ingredients = document.getElementById('ingredients');
   var text = document.getElementById('text');
-  var page = 0, pages = 1, maxPages = 0, audio = null;
+  var page = 0, pages = 1, maxPages = 0, body = '', steps = [], overflow = false, audio = null;
   var report = function () {};
 
   function setLayout(cols, font) {
@@ -41,17 +54,36 @@
     text.style.fontSize = font + 'px';
   }
   function fits() { return text.scrollWidth <= text.clientWidth + 1; }
-  function largestFont(cols) {
-    for (var f = MAX_FONT; f >= MIN_FONT; f -= 2) {
+  function largestFont(cols, max, min) {
+    for (var f = max; f >= min; f -= 2) {
       setLayout(cols, f);
       if (fits()) return f;
     }
     return 0;
   }
 
+  // Zutatenleiste: erst schmal versuchen, bei langen Listen breiter, zuletzt kleiner.
+  function layoutIngredients() {
+    if (aside.hidden) return true;
+    var tries = [[320, 32, 22], [400, 28, TINY_FONT]];
+    for (var i = 0; i < tries.length; i++) {
+      aside.style.width = tries[i][0] + 'px';
+      ingredients.className = i ? 'tight' : '';
+      for (var f = tries[i][1]; f >= tries[i][2]; f--) {
+        ingredients.style.fontSize = f + 'px';
+        if (ingredients.scrollHeight <= ingredients.clientHeight + 1) return true;
+      }
+    }
+    return false;
+  }
+
   function layout() {
+    overflow = !layoutIngredients();
+    if (steps.length) { pages = steps.length; showPage(page); return; }
     text.style.transform = 'none';
-    var one = largestFont(1), two = largestFont(2);
+    var maxCols = aside.hidden ? 2 : 1;
+    var one = largestFont(1, MAX_FONT, MIN_FONT);
+    var two = maxCols === 2 ? largestFont(2, MAX_FONT, MIN_FONT) : 0;
     pages = 1;
     if (one || two) {
       if (one >= two) setLayout(1, one); else setLayout(2, two);
@@ -59,7 +91,7 @@
       // Gibt das Handy die Seitenzahl vor, darf hier keine unerreichbare Seite entstehen.
       var font = MIN_FONT;
       do {
-        setLayout(2, font);
+        setLayout(maxCols, font);
         pages = Math.ceil((text.scrollWidth + GAP - 1) / (text.clientWidth + GAP));
         font -= 1;
       } while (maxPages && pages > maxPages && font >= TINY_FONT);
@@ -68,25 +100,67 @@
   }
 
   function showPage(n) {
+    var cut = overflow;
     page = Math.max(0, Math.min(pages - 1, n));
-    text.style.transform = 'translateX(' + (-page * (view.clientWidth + GAP)) + 'px)';
-    pageEl.textContent = pages > 1 ? (page + 1) + ' / ' + pages : '';
-    report({ page: page, pages: pages });
+    if (steps.length) {
+      text.style.transform = 'none';
+      fill(text, steps[page], true);
+      if (!largestFont(1, STEP_FONT, TINY_FONT)) cut = true;
+      pageEl.textContent = 'Schritt ' + (page + 1) + ' von ' + pages;
+    } else {
+      text.style.transform = 'translateX(' + (-page * (view.clientWidth + GAP)) + 'px)';
+      pageEl.textContent = pages > 1 ? (page + 1) + ' / ' + pages : '';
+    }
+    report({ page: page, pages: pages, steps: steps.length > 0, overflow: cut });
   }
 
-  function render(title, body) {
-    titleEl.textContent = title || '';
-    header.hidden = false;
-    text.textContent = '';
-    body.trim().split(/\r?\n/).forEach(function (raw) {
+  function isHead(line) { return /^#+\s+/.test(line) || /:$/.test(line); }
+
+  function fill(el, content, bullets) {
+    el.textContent = '';
+    content.trim().split(/\r?\n/).forEach(function (raw) {
       var line = raw.trim(), p = document.createElement('p');
-      if (/^#+\s+/.test(line)) { p.className = 'head'; line = line.replace(/^#+\s+/, ''); }
-      else if (/:$/.test(line)) p.className = 'head';
-      else if (/^[-*•]\s+/.test(line)) { p.className = 'item'; line = '• ' + line.replace(/^[-*•]\s+/, ''); }
+      if (!line && !bullets) return;
+      if (isHead(line)) { p.className = 'head'; line = line.replace(/^#+\s+/, ''); }
+      else if (/^[-*•]\s+/.test(line)) {
+        p.className = 'item';
+        line = (bullets ? '• ' : '') + line.replace(/^[-*•]\s+/, '');
+      }
       p.textContent = line;
-      text.appendChild(p);
+      el.appendChild(p);
     });
-    page = 0;
+  }
+
+  // Schritte: nummerierte Zeilen, sonst Absätze, sonst einzelne Zeilen.
+  // Eine Überschrift allein ist kein Schritt, sie gehört zum folgenden.
+  function splitSteps(content) {
+    var number = /^\d+\s*[.)]\s*(?=\D)/;
+    var lines = content.trim().split(/\r?\n/).map(function (l) { return l.trim(); });
+    var numbered = lines.filter(function (l) { return number.test(l); }).length > 1;
+    var paragraphs = !numbered && lines.indexOf('') !== -1;
+    var blocks = [], block = null, onlyHead = false;
+    lines.forEach(function (line) {
+      if (!line) { if (paragraphs && !onlyHead) block = null; return; }
+      var head = isHead(line);
+      var starts = !block || (!onlyHead && (head || (numbered ? number.test(line) : !paragraphs)));
+      if (starts) { block = []; blocks.push(block); onlyHead = true; }
+      block.push(numbered ? line.replace(number, '') : line);
+      if (!head) onlyHead = false;
+    });
+    return blocks.map(function (b) { return b.join('\n'); });
+  }
+
+  function render(m) {
+    var list = String(m.ingredients || '').trim();
+    body = String(m.text || '').trim();
+    if (!body) { body = list; list = ''; }
+    titleEl.textContent = String(m.title || '');
+    header.hidden = false;
+    aside.hidden = !list;
+    fill(ingredients, list, false);
+    steps = m.stepMode ? splitSteps(body) : [];
+    fill(text, body, true);
+    page = Number(m.page) || 0;
     layout();
   }
 
@@ -111,9 +185,9 @@
 
   function handle(m) {
     if (!m) return;
-    if (m.type === 'show') { setKeepAwake(!!m.keepAwake); render(String(m.title || ''), String(m.text || '')); }
+    if (m.type === 'show') { setKeepAwake(!!m.keepAwake); render(m); }
     else if (m.type === 'page') showPage(Number(m.page) || 0);
-    else if (m.type === 'status') report({ page: page, pages: pages });
+    else if (m.type === 'status') showPage(page);
   }
 
   // Über DashCast steckt der ganze Inhalt im Adressteil hinter "#d=".
@@ -122,8 +196,7 @@
     try {
       var d = JSON.parse(decodeURIComponent(location.hash.slice(3)));
       maxPages = Number(d.pages) || 0;
-      render(String(d.title || ''), String(d.text || ''));
-      showPage(Number(d.page) || 0);
+      render(d);
     } catch (e) { text.textContent = 'Der Text konnte nicht gelesen werden.'; layout(); }
     return true;
   }

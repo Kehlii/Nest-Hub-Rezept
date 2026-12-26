@@ -11,13 +11,16 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 2. https://kehlii.github.io/Nest-Hub-Rezept/ auf dem Handy in Chrome öffnen.
 3. Text einfügen, **Auf dem Hub anzeigen** antippen und den Hub auswählen. Handy und Hub müssen im selben WLAN sein.
 
-## Textformat
+## Rezepte eingeben
 
-- Zeilen mit `:` am Ende oder `# ` am Anfang werden Überschriften.
-- Zeilen mit `- ` am Anfang werden Listenpunkte.
-- Die Schrift wird so groß wie möglich gewählt. Passt der Text auch klein nicht, wird er in Seiten geteilt, die man am Handy umblättert.
+- **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon.
+- Ein komplettes Rezept kann ins Textfeld eingefügt werden. Mit den Überschriften `Zutaten` und `Zubereitung` wird es automatisch aufgeteilt.
+- **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit den Pfeilen am Handy. Ausgeschaltet erscheint der ganze Text.
+- Als Schritt zählt eine nummerierte Zeile (`1. …`). Ohne Nummern zählt jeder Absatz, ohne Leerzeilen jede Zeile.
+- Zeilen mit `:` am Ende oder `# ` am Anfang werden Überschriften, Zeilen mit `- ` Listenpunkte.
+- Die Schrift wird so groß wie möglich gewählt. Zu langer Text wird in Seiten geteilt.
 
-Gespeicherte Rezepte liegen nur im Browser des Handys.
+**Rezept speichern** legt das Rezept unter **Meine Rezepte** ab. Gespeicherte Rezepte liegen nur im Browser des Handys und gehen verloren, wenn dessen Websitedaten gelöscht werden.
 
 ## Wie es funktioniert
 
