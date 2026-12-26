@@ -3,39 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#14110f">
+<meta name="theme-color" content="#121212">
 <title>Hub-Rezepte</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 640px; padding: 16px 16px 96px; background: #14110f; color: #f6efe6; font: 16px/1.45 Roboto, sans-serif; }
+  body { margin: 0 auto; max-width: 640px; padding: 16px 16px 96px; background: #121212; color: #f2f2f2; font: 16px/1.45 Roboto, sans-serif; }
   header { display: flex; align-items: center; gap: 12px; }
   h1 { flex: 1; font-size: 22px; margin: 0; }
   h2 { font-size: 17px; margin: 28px 0 8px; }
-  google-cast-launcher { width: 48px; height: 48px; padding: 10px; border: 0; background: none; --connected-color: #ffb866; --disconnected-color: #f6efe6; cursor: pointer; }
+  google-cast-launcher { width: 48px; height: 48px; padding: 10px; border: 0; background: none; --connected-color: #8fb0e6; --disconnected-color: #f2f2f2; cursor: pointer; }
   label { display: block; margin: 14px 0 4px; }
-  input[type=text], textarea { width: 100%; padding: 12px; font: inherit; color: inherit; background: #241f1b; border: 1px solid #5c5046; border-radius: 8px; }
+  input[type=text], textarea { width: 100%; padding: 12px; font: inherit; color: inherit; background: #1e1e1e; border: 1px solid #555555; border-radius: 8px; }
   textarea { min-height: 200px; resize: vertical; }
   #ingredients { min-height: 130px; }
-  #hint { margin: 6px 0 0; font-size: 14px; color: #d8c9b6; }
-  #warning { color: #ffb866; }
-  button { min-height: 48px; padding: 0 16px; font: inherit; color: inherit; background: #342c26; border: 1px solid #5c5046; border-radius: 8px; cursor: pointer; }
-  button.main { background: #ffb866; border-color: #ffb866; color: #14110f; font-weight: bold; }
+  #hint { margin: 6px 0 0; font-size: 14px; color: #c4c4c4; }
+  #warning { font-weight: bold; color: #ffffff; }
+  button { min-height: 48px; padding: 0 16px; font: inherit; color: inherit; background: #2c2c2c; border: 1px solid #555555; border-radius: 8px; cursor: pointer; }
+  button.main { background: #24447a; border-color: #4a6ca6; color: #ffffff; font-weight: bold; }
   button:disabled { opacity: .45; }
   .row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
   .row .main { flex: 1; }
   [hidden] { display: none !important; }
-  #status { min-height: 1.45em; margin: 12px 0; color: #d8c9b6; }
+  #status { min-height: 1.45em; margin: 12px 0; color: #c4c4c4; }
   #save, #new { flex: 1; }
-  #pager { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center; max-width: 640px; margin: 0 auto; padding: 10px 16px; background: #14110f; border-top: 1px solid #5c5046; }
+  #pager { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; align-items: center; max-width: 640px; margin: 0 auto; padding: 10px 16px; background: #121212; border-top: 1px solid #555555; }
   #pager button { width: 96px; min-height: 56px; font-size: 26px; }
   #pager span { flex: 1; text-align: center; }
-  #frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; overflow: hidden; border-radius: 8px; border: 1px solid #5c5046; }
+  #frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; overflow: hidden; border-radius: 8px; border: 1px solid #555555; }
   #preview { position: absolute; top: 0; left: 0; width: 1024px; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; }
   ul { list-style: none; padding: 0; margin: 0; }
   li { display: flex; gap: 8px; margin-bottom: 8px; }
   li button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
   .check { display: flex; gap: 10px; align-items: center; min-height: 48px; }
-  .check input { width: 22px; height: 22px; }
+  .check input { width: 22px; height: 22px; accent-color: #3f66a8; }
   summary { min-height: 48px; padding: 12px 0; cursor: pointer; }
 </style>
 </head>
