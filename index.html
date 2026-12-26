@@ -15,8 +15,8 @@
   h2 { font-size: 18px; font-weight: 700; margin: 32px 0 10px; }
   google-cast-launcher { width: 48px; height: 48px; padding: 10px; border: 0; background: none; --connected-color: #ffffff; --disconnected-color: #9e9e9e; cursor: pointer; }
   label { display: block; margin: 16px 0 6px; font-size: 14px; font-weight: 500; color: #cfcfcf; }
-  input[type=text], textarea { display: block; width: 100%; padding: 14px 16px; font: inherit; color: inherit; background: transparent; border: 1px solid #757575; border-radius: 12px; }
-  input[type=text]:focus, textarea:focus { outline: 2px solid #ffffff; outline-offset: -2px; }
+  input[type=text], input[type=password], textarea { display: block; width: 100%; padding: 14px 16px; font: inherit; color: inherit; background: transparent; border: 1px solid #757575; border-radius: 12px; }
+  input[type=text]:focus, input[type=password]:focus, textarea:focus { outline: 2px solid #ffffff; outline-offset: -2px; }
   ::placeholder { color: #8c8c8c; opacity: 1; }
   textarea { min-height: 200px; resize: vertical; }
   #ingredients { min-height: 130px; }
@@ -48,6 +48,8 @@
   .check input:checked { background: #ffffff; border-color: #ffffff; }
   .check input:checked::before { background: #000000; transform: translateX(20px) scale(1.5); }
   summary { min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 500; }
+  a { color: #ffffff; }
+  .note { margin: 8px 0; font-size: 14px; color: #b0b0b0; }
   #saveSettings { margin-top: 8px; }
 </style>
 </head>
@@ -87,9 +89,26 @@
 <h2>Meine Rezepte</h2>
 <p id="empty">Noch nichts gespeichert.</p>
 <ul id="list"></ul>
+<p class="note" id="syncStatus" role="status"></p>
+<button id="syncNow" hidden>Jetzt abgleichen</button>
+
+<details id="github">
+  <summary>GitHub-Sicherung</summary>
+  <p class="note">Rezepte werden in einem privaten Repository gesichert. Erstelle dafür
+    <a href="https://github.com/new?name=meine-rezepte&amp;visibility=private" target="_blank" rel="noopener">ein privates Repository</a> und
+    <a href="https://github.com/settings/personal-access-tokens/new?name=Hub-Rezepte&amp;contents=write" target="_blank" rel="noopener">einen Token</a>,
+    der nur dieses Repository und „Contents: Read and write“ umfasst.</p>
+  <label for="ghRepo">Repository</label>
+  <input type="text" id="ghRepo" placeholder="name/meine-rezepte" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <label for="ghToken">Token</label>
+  <input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_…">
+  <p class="note">Der Token bleibt im Browser dieses Geräts und geht nur an GitHub.</p>
+  <div class="row"><button class="main" id="ghConnect">Verbinden</button><button id="ghDisconnect" hidden>Trennen</button></div>
+  <p class="note" id="ghStatus" role="status"></p>
+</details>
 
 <details id="settings">
-  <summary>Einstellungen</summary>
+  <summary>Cast-Einstellungen</summary>
   <label for="appId">Eigene Cast Application ID (optional)</label>
   <input type="text" id="appId" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <label class="check"><input type="checkbox" role="switch" id="awake"> Hub wachhalten (experimentell, nur mit eigener ID)</label>
@@ -116,7 +135,7 @@
   }
   function hasContent() { return !!($('text').value.trim() || $('ingredients').value.trim()); }
   function message() {
-    return Object.assign(content(), { type: 'show', stepMode: $('stepMode').checked, page: page, keepAwake: settings.awake });
+    return Object.assign(content(), { type: 'show', stepMode: $('stepMode').checked, page: page, remote: !own, keepAwake: settings.awake });
   }
 
   function showStatus(s) {
@@ -269,6 +288,7 @@
         if (!confirm('„' + r.title + '“ löschen?')) return;
         recipes = recipes.filter(function (x) { return x !== r; });
         store('recipes', recipes); drawList();
+        change({ op: 'del', title: r.title });
       };
       li.append(open, del); $('list').appendChild(li);
     });
@@ -279,9 +299,177 @@
     var old = recipes.find(function (r) { return r.title === title; });
     if (old && (old.text !== c.text || (old.ingredients || '') !== c.ingredients) && !confirm('„' + title + '“ gibt es schon. Überschreiben?')) return;
     if (old) Object.assign(old, c); else recipes.push(c);
-    recipes.sort(function (a, b) { return a.title.localeCompare(b.title, 'de'); });
-    store('recipes', recipes); drawList(); say('„' + title + '“ gespeichert.');
+    sortRecipes(recipes);
+    store('recipes', recipes); drawList(); change({ op: 'put', recipe: c }); say('„' + title + '“ gespeichert.');
   };
+
+  function sortRecipes(list) { return list.sort(function (a, b) { return a.title.localeCompare(b.title, 'de'); }); }
+
+  // --- GitHub-Sicherung ---
+  // Änderungen landen in einer Warteschlange und werden auf den Stand von GitHub angewendet.
+  // So gehen offline gemachte Änderungen nicht verloren und andere Geräte werden nicht überschrieben.
+  var FILE = 'rezepte.json';
+  var github = load('github', null), queue = load('queue', []), syncing = false, again = false;
+
+  function fail(text) { var e = new Error(text); e.known = true; return e; }
+
+  function api(gh, path, options) {
+    options = options || {};
+    var headers = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + gh.token };
+    if (options.body) headers['Content-Type'] = 'application/json';
+    return fetch('https://api.github.com/repos/' + gh.repo + path, {
+      method: options.method || 'GET', body: options.body, headers: headers, cache: 'no-store'
+    }).catch(function () { throw fail('GitHub ist nicht erreichbar.'); }).then(function (res) {
+      if (res.status === 401) throw fail('Der Token ist ungültig oder abgelaufen.');
+      if (res.status === 403 || res.status === 429) {
+        throw fail(res.headers.get('x-ratelimit-remaining') === '0' || res.status === 429
+          ? 'Zu viele Anfragen an GitHub. Bitte später erneut versuchen.'
+          : 'Dem Token fehlt die Berechtigung „Contents: Read and write“.');
+      }
+      return res;
+    });
+  }
+
+  function encode(text) {
+    var bytes = new TextEncoder().encode(text), out = '';
+    for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return btoa(out);
+  }
+  function decode(base64) {
+    var raw = atob(base64.replace(/\s/g, ''));
+    return new TextDecoder().decode(Uint8Array.from(raw, function (c) { return c.charCodeAt(0); }));
+  }
+
+  function checkRepo(gh) {
+    return api(gh, '').then(function (res) {
+      if (res.status === 404) throw fail('Repository nicht gefunden, oder der Token hat keinen Zugriff darauf.');
+      if (!res.ok) throw fail('GitHub meldet Fehler ' + res.status + '.');
+      return res.json();
+    });
+  }
+
+  // Liest die Datei. Im Zweifel lieber abbrechen, als Unlesbares zu überschreiben.
+  function readFile(gh) {
+    return api(gh, '/contents/' + FILE).then(function (res) {
+      if (res.status === 404) return checkRepo(gh).then(function () { return { sha: null, list: [] }; });
+      if (!res.ok) throw fail('GitHub meldet Fehler ' + res.status + '.');
+      return res.json().then(function (file) {
+        var data;
+        try { if (file.encoding === 'base64') data = JSON.parse(decode(file.content)); } catch (e) { /* unten */ }
+        if (!data || !Array.isArray(data.recipes)) throw fail(FILE + ' auf GitHub ist nicht lesbar. Es wurde nichts überschrieben.');
+        return { sha: file.sha, list: data.recipes.filter(function (r) { return r && typeof r.title === 'string'; }) };
+      });
+    });
+  }
+
+  function writeFile(gh, list, sha) {
+    var body = { message: 'Rezepte aktualisieren', content: encode(JSON.stringify({ version: 1, recipes: list }, null, 2) + '\n') };
+    if (sha) body.sha = sha;
+    return api(gh, '/contents/' + FILE, { method: 'PUT', body: JSON.stringify(body) }).then(function (res) {
+      if (res.status === 409 || res.status === 422) return false; // inzwischen geändert
+      if (!res.ok) throw fail('Speichern auf GitHub fehlgeschlagen (Fehler ' + res.status + ').');
+      return true;
+    });
+  }
+
+  function apply(list, ops) {
+    ops.forEach(function (o) {
+      var title = o.op === 'put' ? o.recipe.title : o.title;
+      list = list.filter(function (r) { return r.title !== title; });
+      if (o.op === 'put') list.push(o.recipe);
+    });
+    return sortRecipes(list);
+  }
+
+  function showSync(text) {
+    $('syncNow').hidden = !github;
+    if (!github) text = 'Nur auf diesem Gerät gespeichert.';
+    else if (queue.length) text += ' ' + (queue.length === 1 ? 'Eine Änderung ist' : queue.length + ' Änderungen sind') + ' noch nicht gesichert.';
+    $('syncStatus').textContent = text;
+  }
+
+  function attempt(gh, tries) {
+    var count = queue.length;
+    return readFile(gh).then(function (file) {
+      var list = apply(file.list, queue.slice(0, count));
+      return (count ? writeFile(gh, list, file.sha) : Promise.resolve(true)).then(function (done) {
+        if (!done) {
+          if (tries > 1) return attempt(gh, tries - 1);
+          throw fail('Die Rezepte wurden gerade woanders geändert. Bitte erneut abgleichen.');
+        }
+        if (github !== gh) return; // inzwischen getrennt
+        queue = queue.slice(count); store('queue', queue);
+        recipes = apply(list, queue); store('recipes', recipes); drawList();
+      });
+    });
+  }
+
+  function sync() {
+    if (!github) { showSync(''); return Promise.resolve(); }
+    if (syncing) { again = true; return Promise.resolve(); }
+    syncing = true; again = false;
+    showSync('Wird mit GitHub abgeglichen …');
+    return attempt(github, 3).then(function () {
+      showSync('Mit GitHub abgeglichen um ' + new Date().toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.');
+    }, function (e) {
+      showSync(e.known ? e.message : 'Abgleich fehlgeschlagen (' + e.message + ').');
+    }).then(function () { syncing = false; if (again) return sync(); });
+  }
+
+  function change(op) {
+    if (!github) return;
+    queue.push(op); store('queue', queue); sync();
+  }
+
+  function showGithub() {
+    $('ghRepo').value = github ? github.repo : '';
+    $('ghToken').value = '';
+    $('ghRepo').disabled = $('ghToken').disabled = !!github;
+    $('ghToken').placeholder = github ? 'gespeichert' : 'github_pat_…';
+    $('ghConnect').hidden = !!github; $('ghDisconnect').hidden = !github;
+  }
+
+  $('ghConnect').onclick = function () {
+    var gh = {
+      repo: $('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/(\.git)?\/*$/, ''),
+      token: $('ghToken').value.trim()
+    };
+    var note = function (t) { $('ghStatus').textContent = t; };
+    if (!/^[\w.-]+\/[\w.-]+$/.test(gh.repo)) { note('Gib das Repository als name/repository an.'); return; }
+    if (!/^[\w-]+$/.test(gh.token)) { note('Der Token fehlt oder enthält ungültige Zeichen.'); return; }
+    $('ghConnect').disabled = true; note('Wird geprüft …');
+    checkRepo(gh).then(function (repo) {
+      if (!repo.private && !confirm('Dieses Repository ist öffentlich. Jeder kann deine Rezepte lesen. Trotzdem verwenden?')) throw fail('Nicht verbunden.');
+      return readFile(gh);
+    }).then(function (file) {
+      // Vorhandene Rezepte übernehmen, ohne gleichnamige auf GitHub zu überschreiben.
+      var titles = file.list.map(function (r) { return r.title; });
+      queue = [];
+      recipes.forEach(function (r) {
+        var same = file.list.find(function (x) { return x.title === r.title; });
+        if (same && same.text === r.text && (same.ingredients || '') === (r.ingredients || '')) return;
+        var title = r.title;
+        for (var n = 2; titles.indexOf(title) >= 0; n++) title = r.title + ' (' + n + ')';
+        titles.push(title);
+        queue.push({ op: 'put', recipe: Object.assign({}, r, { title: title }) });
+      });
+      github = gh; store('queue', queue); store('github', github);
+      showGithub(); note('Verbunden.');
+      return sync();
+    }).catch(function (e) { note(e.known ? e.message : 'Verbinden fehlgeschlagen (' + e.message + ').'); })
+      .then(function () { $('ghConnect').disabled = false; });
+  };
+
+  $('ghDisconnect').onclick = function () {
+    if (!confirm(queue.length ? 'Es gibt Änderungen, die noch nicht auf GitHub sind. Sie bleiben nur auf diesem Gerät. Trotzdem trennen?'
+      : 'Verbindung trennen? Die Rezepte bleiben auf diesem Gerät und auf GitHub erhalten.')) return;
+    github = null; queue = [];
+    localStorage.removeItem('hub.github'); localStorage.removeItem('hub.queue');
+    showGithub(); showSync(''); $('ghStatus').textContent = 'Getrennt.';
+  };
+  $('syncNow').onclick = sync;
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
 
   $('saveSettings').onclick = function () {
     var id = $('appId').value.trim().toUpperCase();
@@ -298,7 +486,10 @@
     ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
       if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) {
         var s = session();
-        if (own) s.addMessageListener(NS, function (ns, data) { showStatus(JSON.parse(data)); });
+        if (own) s.addMessageListener(NS, function (ns, data) {
+          // Am Hub geblättert: Anzeige und Vorschau am Handy ziehen mit.
+          showStatus(JSON.parse(data)); toPreview(message());
+        });
         if (e.sessionState === S.SESSION_STARTED) sendShow();
         else { say('Wieder mit dem Hub verbunden.'); if (own) s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
       } else if (e.sessionState === S.SESSION_ENDED) { say('Verbindung zum Hub beendet.'); refresh(); }
@@ -307,7 +498,7 @@
 
   fillForm(draft);
   $('appId').value = settings.appId; $('awake').checked = settings.awake;
-  drawList(); scale(); refresh();
+  drawList(); scale(); refresh(); showGithub(); sync();
   var script = document.createElement('script');
   script.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
   script.onerror = function () { say('Die Cast-Bibliothek konnte nicht geladen werden. Bist du online?'); };
