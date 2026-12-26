@@ -68,6 +68,7 @@
 <p id="hint">Du kannst hier auch ein ganzes Rezept einfügen. Stehen „Zutaten“ und „Zubereitung“ als Überschriften darin, wird es automatisch aufgeteilt.</p>
 
 <label class="check"><input type="checkbox" role="switch" id="stepMode"> Schritte einzeln anzeigen</label>
+<label class="check" id="touchRow"><input type="checkbox" role="switch" id="touch"> Direkt am Hub blättern (Touch)</label>
 
 <div class="row">
   <button class="main" id="send">Auf dem Hub anzeigen</button>
@@ -127,6 +128,11 @@
   var settings = load('settings', { appId: '', awake: false });
   var ready = false, page = 0, pages = 1, timer;
   var own = !!settings.appId, pending = false;
+  // Touch über DashCast: Der Hub wechselt ganz zu unserer Seite (force). Nur ohne DashCast-Rahmen
+  // kommen Berührungen an. Danach nimmt DashCast nichts mehr entgegen, Neues braucht einen Neustart.
+  var loaded = false, restart = false;
+  function direct() { return !own && $('touch').checked; }
+  function setLoaded(on) { loaded = on; store('loaded', on); if (on) $('pager').hidden = true; }
 
   function say(s) { $('status').textContent = s; }
   function session() { return ready ? cast.framework.CastContext.getInstance().getCurrentSession() : null; }
@@ -135,12 +141,12 @@
   }
   function hasContent() { return !!($('text').value.trim() || $('ingredients').value.trim()); }
   function message() {
-    return Object.assign(content(), { type: 'show', stepMode: $('stepMode').checked, page: page, remote: !own, keepAwake: settings.awake });
+    return Object.assign(content(), { type: 'show', stepMode: $('stepMode').checked, page: page, remote: !own && !direct(), keepAwake: settings.awake });
   }
 
   function showStatus(s) {
     page = s.page; pages = s.pages;
-    $('pager').hidden = pages < 2;
+    $('pager').hidden = pages < 2 || loaded;
     $('pageInfo').textContent = (s.steps ? 'Schritt ' : 'Seite ') + (page + 1) + ' von ' + pages;
     $('prev').disabled = page === 0;
     $('next').disabled = page === pages - 1;
@@ -211,21 +217,32 @@
   $('stepMode').addEventListener('change', function () {
     store('stepMode', $('stepMode').checked);
     page = 0;
-    if (session() && hasContent()) sendShow(); else refresh();
+    resend();
   });
+  // Im Touch-Betrieb kann der Hub nicht nebenbei aktualisiert werden.
+  function resend() {
+    if (session() && hasContent() && !loaded) { sendShow(); return; }
+    if (session() && loaded) say('Tippe auf „Auf dem Hub anzeigen“, um die Änderung zu übernehmen.');
+    refresh();
+  }
+  $('touchRow').hidden = own;
+  $('touch').checked = !load('noTouch', false);
+  $('touch').addEventListener('change', function () { store('noTouch', !$('touch').checked); resend(); });
 
   function sent(promise) {
-    promise.then(function () { say('Wird auf dem Hub angezeigt.'); },
+    promise.then(function () { say(loaded && pages > 1 ? 'Wird auf dem Hub angezeigt. Blättere dort mit den Pfeilen oder durch Wischen.' : 'Wird auf dem Hub angezeigt.'); },
       function (e) { say('Senden fehlgeschlagen (' + e + '). Bitte neu verbinden.'); });
   }
 
   function sendDashCast() {
     var s = session();
     if (!s) return;
-    var data = Object.assign(content(), { stepMode: $('stepMode').checked, page: page, pages: pages });
+    var force = direct();
+    var data = Object.assign(content(), { stepMode: $('stepMode').checked, page: page, pages: force ? 0 : pages, remote: !force });
     var url = new URL('receiver.html', location.href).href + '#d=' + encodeURIComponent(JSON.stringify(data));
     if (url.length > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
-    sent(s.sendMessage(DASHCAST_NS, { url: url, force: false, reload: false, reload_time: 0 }));
+    setLoaded(force);
+    sent(s.sendMessage(DASHCAST_NS, { url: url, force: force, reload: false, reload_time: 0 }));
   }
 
   function sendShow() {
@@ -241,17 +258,27 @@
   $('send').onclick = function () {
     if (!hasContent()) { say('Füge zuerst einen Text ein.'); return; }
     if (!ready) { say('Casten ist nicht bereit. Öffne die Seite in Chrome auf Android.'); return; }
-    if (session()) { sendShow(); return; }
-    // Nach dem Verbinden sendet der Sitzungs-Listener den Text.
+    if (session() && !loaded) { sendShow(); return; }
+    if (session()) {
+      restart = true;
+      say('Wähle deinen Hub noch einmal aus.');
+      cast.framework.CastContext.getInstance().endCurrentSession(true);
+      return;
+    }
+    connect();
+  };
+
+  // Nach dem Verbinden sendet der Sitzungs-Listener den Text.
+  function connect() {
     cast.framework.CastContext.getInstance().requestSession().catch(function (e) {
       say(e === 'cancel' ? 'Verbindung abgebrochen.' : 'Verbindung fehlgeschlagen (' + e + ').');
     });
-  };
+  }
 
   function go(n) {
     var m = { type: 'page', page: n }, s = session();
     clearTimeout(timer);
-    pending = !own && !!s;
+    pending = !own && !!s && !loaded;
     toPreview(Object.assign(message(), { page: n }));
     if (own && s) s.sendMessage(NS, m).catch(function (e) { say('Blättern fehlgeschlagen (' + e + ').'); });
   }
@@ -490,9 +517,12 @@
           // Am Hub geblättert: Anzeige und Vorschau am Handy ziehen mit.
           showStatus(JSON.parse(data)); toPreview(message());
         });
-        if (e.sessionState === S.SESSION_STARTED) sendShow();
-        else { say('Wieder mit dem Hub verbunden.'); if (own) s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
-      } else if (e.sessionState === S.SESSION_ENDED) { say('Verbindung zum Hub beendet.'); refresh(); }
+        if (e.sessionState === S.SESSION_STARTED) { setLoaded(false); sendShow(); }
+        else { setLoaded(load('loaded', false)); say('Wieder mit dem Hub verbunden.'); if (own) s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
+      } else if (e.sessionState === S.SESSION_ENDED) {
+        setLoaded(false); refresh();
+        if (restart) { restart = false; setTimeout(connect, 300); } else say('Verbindung zum Hub beendet.');
+      }
     });
   };
 

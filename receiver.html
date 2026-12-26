@@ -23,7 +23,7 @@
   #text p.num span { position: absolute; left: 0; font-weight: 700; color: #9e9e9e; }
   /* Das Cast-System legt dieses Element über die Seite; es schluckt sonst jede Berührung. */
   touch-controls { display: none !important; pointer-events: none !important; }
-  /* Über DashCast kommen keine Berührungen an, dort wären Pfeile nutzlos. */
+  /* Im DashCast-Rahmen kommen keine Berührungen an, dort wären Pfeile nutzlos. */
   .remote nav button { display: none; }
   .remote #progress { padding: 0; }
   nav { display: flex; align-items: center; margin-top: 14px; }
@@ -235,7 +235,6 @@
     try {
       var d = JSON.parse(decodeURIComponent(location.hash.slice(3)));
       maxPages = Number(d.pages) || 0;
-      d.remote = true;
       render(d);
     } catch (e) { text.textContent = 'Der Text konnte nicht gelesen werden.'; layout(); }
     return true;

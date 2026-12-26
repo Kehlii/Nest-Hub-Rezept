@@ -15,7 +15,8 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 - **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon.
 - Ein komplettes Rezept kann ins Textfeld eingefügt werden. Mit den Überschriften `Zutaten` und `Zubereitung` wird es automatisch aufgeteilt.
-- **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit den Pfeilen am Handy und mit eigenem Empfänger (siehe unten) auch am Hub. Ausgeschaltet erscheint der ganze Text.
+- **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit Pfeilen oder Wischen. Ausgeschaltet erscheint der ganze Text.
+- **Direkt am Hub blättern (Touch)**: Der Hub wechselt ganz zur Rezeptseite und reagiert auf Berührung. Das Handy kann dann nicht mitblättern, und für jedes neue Rezept wird der Hub neu ausgewählt. Ausgeschaltet blättert man am Handy, der Hub reagiert dann nicht auf Berührung.
 - Als Schritt zählt eine nummerierte Zeile (`1. …`). Ohne Nummern zählt jeder Absatz, ohne Leerzeilen jede Zeile.
 - Zeilen mit `:` am Ende oder `# ` am Anfang werden Überschriften, Zeilen mit `- ` Listenpunkte.
 - Die Schrift wird so groß wie möglich gewählt. Zu langer Text wird in Seiten geteilt.
@@ -38,7 +39,7 @@ Standardmäßig startet die App [DashCast](https://github.com/stestagg/dashcast)
 
 ## Optional: eigener Empfänger
 
-Nötig für Antippen und Wischen am Hub: Über DashCast kommen Berührungen nicht an. Hilft auch, falls DashCast ausfällt.
+Damit lassen sich Handy und Hub gleichzeitig bedienen. Hilft auch, falls DashCast ausfällt.
 
 1. In der [Google Cast Developer Console](https://cast.google.com/publish) registrieren (einmalig 5 USD).
 2. **Add New Application → Custom Receiver** mit `https://kehlii.github.io/Nest-Hub-Rezept/receiver.html` anlegen.
