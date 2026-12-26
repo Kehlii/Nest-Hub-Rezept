@@ -15,7 +15,7 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 - **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon.
 - Ein komplettes Rezept kann ins Textfeld eingefügt werden. Mit den Überschriften `Zutaten` und `Zubereitung` wird es automatisch aufgeteilt.
-- **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit den Pfeilen am Handy. Ausgeschaltet erscheint der ganze Text.
+- **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit den Pfeilen am Handy oder am Hub (antippen oder wischen). Über DashCast erfährt das Handy nicht, wenn am Hub geblättert wurde. Ausgeschaltet erscheint der ganze Text.
 - Als Schritt zählt eine nummerierte Zeile (`1. …`). Ohne Nummern zählt jeder Absatz, ohne Leerzeilen jede Zeile.
 - Zeilen mit `:` am Ende oder `# ` am Anfang werden Überschriften, Zeilen mit `- ` Listenpunkte.
 - Die Schrift wird so groß wie möglich gewählt. Zu langer Text wird in Seiten geteilt.
