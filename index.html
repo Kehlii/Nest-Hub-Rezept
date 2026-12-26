@@ -63,21 +63,24 @@
 
 <details id="settings">
   <summary>Einstellungen</summary>
-  <label for="appId">Cast Application ID</label>
+  <label for="appId">Eigene Cast Application ID (optional)</label>
   <input type="text" id="appId" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <label class="check"><input type="checkbox" id="awake"> Hub wachhalten (experimentell)</label>
+  <label class="check"><input type="checkbox" id="awake"> Hub wachhalten (experimentell, nur mit eigener ID)</label>
   <button id="saveSettings">Einstellungen übernehmen</button>
 </details>
 
 <script>
 (function () {
   var NS = 'urn:x-cast:de.hubrezepte.text';
+  // DashCast: öffentlich registrierter Empfänger, der beliebige Adressen anzeigt.
+  var DASHCAST_ID = '84912283', DASHCAST_NS = 'urn:x-cast:com.madmod.dashcast';
   var $ = function (id) { return document.getElementById(id); };
   var load = function (k, d) { try { return JSON.parse(localStorage.getItem('hub.' + k)) || d; } catch (e) { return d; } };
   var store = function (k, v) { localStorage.setItem('hub.' + k, JSON.stringify(v)); };
   var recipes = load('recipes', []), draft = load('draft', { title: '', text: '' });
   var settings = load('settings', { appId: '', awake: false });
   var ready = false, page = 0, pages = 1, timer;
+  var own = !!settings.appId, pending = false;
 
   function say(s) { $('status').textContent = s; }
   function session() { return ready ? cast.framework.CastContext.getInstance().getCurrentSession() : null; }
@@ -99,7 +102,10 @@
   function scale() { $('preview').style.transform = 'scale(' + $('frame').clientWidth / 1024 + ')'; }
   window.addEventListener('resize', scale);
   window.addEventListener('message', function (e) {
-    if (e.origin === location.origin && e.source === $('preview').contentWindow && !session()) showStatus(e.data);
+    if (e.origin === location.origin && e.source === $('preview').contentWindow && !(own && session())) {
+      showStatus(e.data);
+      if (pending) { pending = false; sendDashCast(); }
+    }
   });
   $('preview').addEventListener('load', refresh);
 
@@ -111,18 +117,32 @@
   $('title').addEventListener('input', edited);
   $('text').addEventListener('input', edited);
 
+  function sent(promise) {
+    promise.then(function () { say('Wird auf dem Hub angezeigt.'); },
+      function (e) { say('Senden fehlgeschlagen (' + e + '). Bitte neu verbinden.'); });
+  }
+
+  function sendDashCast() {
+    var s = session();
+    if (!s) return;
+    var data = { title: $('title').value.trim(), text: $('text').value, page: page, pages: pages };
+    var url = new URL('receiver.html', location.href).href + '#d=' + encodeURIComponent(JSON.stringify(data));
+    if (url.length > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
+    sent(s.sendMessage(DASHCAST_NS, { url: url, force: false, reload: false, reload_time: 0 }));
+  }
+
   function sendShow() {
     var s = session(), m = message();
     if (!s) return;
     if (!m.text.trim()) { say('Verbunden. Füge jetzt einen Text ein.'); return; }
+    // Erst die Vorschau umbrechen lassen; ihre Antwort liefert die Seitenzahl und löst das Senden aus.
+    if (!own) { clearTimeout(timer); pending = true; toPreview(m); return; }
     if (new Blob([JSON.stringify(m)]).size > 60000) { say('Der Text ist zu lang zum Senden. Bitte kürzen.'); return; }
-    s.sendMessage(NS, m).then(function () { say('Wird auf dem Hub angezeigt.'); },
-      function (e) { say('Senden fehlgeschlagen (' + e + '). Bitte neu verbinden.'); });
+    sent(s.sendMessage(NS, m));
   }
 
   $('send').onclick = function () {
     if (!$('text').value.trim()) { say('Füge zuerst einen Text ein.'); return; }
-    if (!settings.appId) { say('Trage zuerst in den Einstellungen deine Cast Application ID ein.'); $('settings').open = true; return; }
     if (!ready) { say('Casten ist nicht bereit. Öffne die Seite in Chrome auf Android.'); return; }
     if (session()) { sendShow(); return; }
     // Nach dem Verbinden sendet der Sitzungs-Listener den Text.
@@ -133,8 +153,9 @@
 
   function go(n) {
     var m = { type: 'page', page: n }, s = session();
+    pending = !own && !!s;
     toPreview(m);
-    if (s) s.sendMessage(NS, m).catch(function (e) { say('Blättern fehlgeschlagen (' + e + ').'); });
+    if (own && s) s.sendMessage(NS, m).catch(function (e) { say('Blättern fehlgeschlagen (' + e + ').'); });
   }
   $('prev').onclick = function () { go(page - 1); };
   $('next').onclick = function () { go(page + 1); };
@@ -179,14 +200,14 @@
   window.__onGCastApiAvailable = function (available) {
     if (!available) { say('Casten wird von diesem Browser nicht unterstützt.'); return; }
     var ctx = cast.framework.CastContext.getInstance(), S = cast.framework.SessionState;
-    ctx.setOptions({ receiverApplicationId: settings.appId, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+    ctx.setOptions({ receiverApplicationId: settings.appId || DASHCAST_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
     ready = true;
     ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
       if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) {
         var s = session();
-        s.addMessageListener(NS, function (ns, data) { showStatus(JSON.parse(data)); });
+        if (own) s.addMessageListener(NS, function (ns, data) { showStatus(JSON.parse(data)); });
         if (e.sessionState === S.SESSION_STARTED) sendShow();
-        else { say('Wieder mit dem Hub verbunden.'); s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
+        else { say('Wieder mit dem Hub verbunden.'); if (own) s.sendMessage(NS, { type: 'status' }).catch(function () {}); }
       } else if (e.sessionState === S.SESSION_ENDED) { say('Verbindung zum Hub beendet.'); refresh(); }
     });
   };
@@ -194,12 +215,10 @@
   $('title').value = draft.title; $('text').value = draft.text;
   $('appId').value = settings.appId; $('awake').checked = settings.awake;
   drawList(); scale(); refresh();
-  if (settings.appId) {
-    var script = document.createElement('script');
-    script.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
-    script.onerror = function () { say('Die Cast-Bibliothek konnte nicht geladen werden. Bist du online?'); };
-    document.head.appendChild(script);
-  } else say('Zum Casten fehlt noch die Application ID (siehe Einstellungen). Die Vorschau geht schon.');
+  var script = document.createElement('script');
+  script.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+  script.onerror = function () { say('Die Cast-Bibliothek konnte nicht geladen werden. Bist du online?'); };
+  document.head.appendChild(script);
 })();
 </script>
 </body>

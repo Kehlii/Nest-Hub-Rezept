@@ -26,14 +26,14 @@
 <script>
 (function () {
   var NS = 'urn:x-cast:de.hubrezepte.text';
-  var MAX_FONT = 60, MIN_FONT = 26, GAP = 40;
+  var MAX_FONT = 60, MIN_FONT = 26, TINY_FONT = 14, GAP = 40;
   var preview = location.search.indexOf('preview') !== -1;
   var header = document.querySelector('header');
   var titleEl = document.getElementById('title');
   var pageEl = document.getElementById('page');
   var view = document.getElementById('view');
   var text = document.getElementById('text');
-  var page = 0, pages = 1, audio = null;
+  var page = 0, pages = 1, maxPages = 0, audio = null;
   var report = function () {};
 
   function setLayout(cols, font) {
@@ -56,8 +56,13 @@
     if (one || two) {
       if (one >= two) setLayout(1, one); else setLayout(2, two);
     } else {
-      setLayout(2, MIN_FONT);
-      pages = Math.ceil((text.scrollWidth + GAP - 1) / (text.clientWidth + GAP));
+      // Gibt das Handy die Seitenzahl vor, darf hier keine unerreichbare Seite entstehen.
+      var font = MIN_FONT;
+      do {
+        setLayout(2, font);
+        pages = Math.ceil((text.scrollWidth + GAP - 1) / (text.clientWidth + GAP));
+        font -= 1;
+      } while (maxPages && pages > maxPages && font >= TINY_FONT);
     }
     showPage(page);
   }
@@ -111,7 +116,20 @@
     else if (m.type === 'status') report({ page: page, pages: pages });
   }
 
+  // Über DashCast steckt der ganze Inhalt im Adressteil hinter "#d=".
+  function fromHash() {
+    if (location.hash.indexOf('#d=') !== 0) return false;
+    try {
+      var d = JSON.parse(decodeURIComponent(location.hash.slice(3)));
+      maxPages = Number(d.pages) || 0;
+      render(String(d.title || ''), String(d.text || ''));
+      showPage(Number(d.page) || 0);
+    } catch (e) { text.textContent = 'Der Text konnte nicht gelesen werden.'; layout(); }
+    return true;
+  }
+
   window.addEventListener('resize', layout);
+  if (fromHash()) { window.addEventListener('hashchange', fromHash); return; }
   text.textContent = 'Bereit. Schick einen Text vom Handy.';
   layout();
 
