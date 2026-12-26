@@ -39,10 +39,9 @@
   #frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; overflow: hidden; border-radius: 16px; border: 1px solid #4a4a4a; }
   #preview { position: absolute; top: 0; left: 0; width: 1024px; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; }
   ul { list-style: none; padding: 0; margin: 0; }
-  li { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #333333; padding: 4px 0; }
-  li button { border-color: transparent; }
-  li button:first-child { flex: 1; padding: 0 12px; text-align: left; font-size: 16px; overflow-wrap: anywhere; }
-  li button:last-child { color: #b0b0b0; padding: 0 16px; }
+  li { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; }
+  li button:first-child { flex: 1; padding: 10px 20px; text-align: left; font-size: 16px; overflow-wrap: anywhere; }
+  li button:last-child { border-color: transparent; color: #b0b0b0; padding: 0 16px; }
   .check { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 16px; align-items: center; min-height: 48px; font-size: 16px; color: #ffffff; cursor: pointer; }
   .check input { appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border: 2px solid #8c8c8c; border-radius: 16px; background: transparent; cursor: pointer; transition: background-color .15s; }
   .check input::before { content: ""; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: #8c8c8c; transition: transform .15s; }
