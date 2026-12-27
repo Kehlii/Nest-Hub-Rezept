@@ -72,6 +72,17 @@
     #text { min-height: 240px; }
     #list { max-height: 40vh; overflow-y: auto; }
   }
+  /* Scrollleiste der Textfelder am PC: vom Rand eingerückt, oben und unten kürzer. */
+  @supports selector(::-webkit-scrollbar) {
+    @media (hover: hover) and (pointer: fine) {
+      textarea { scrollbar-width: auto; scrollbar-color: auto; }
+      textarea::-webkit-scrollbar { width: 20px; }
+      textarea::-webkit-scrollbar-track { margin: 8px 0 10px; background: transparent; }
+      textarea::-webkit-scrollbar-thumb { border: 7px solid transparent; border-radius: 10px; background: #4a5268 padding-box; }
+      textarea::-webkit-scrollbar-thumb:hover { background-color: #667091; }
+      textarea::-webkit-scrollbar-corner { background: transparent; }
+    }
+  }
   @media (hover: hover) {
     button:not(:disabled):hover { background: rgba(255, 255, 255, 0.1); }
     button.main:not(:disabled):hover { background: #dcdcdc; }
