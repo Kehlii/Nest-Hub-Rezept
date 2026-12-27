@@ -9,7 +9,8 @@
   @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
-  html { background: #07090f; }
+  html { background: #07090f; color-scheme: dark; }
+  * { scrollbar-width: thin; scrollbar-color: #4a5268 transparent; }
   /* Eigene Ebene statt background-attachment: fixed, das ruckelt auf Android beim Scrollen. */
   body::before { content: ""; position: fixed; z-index: -1; top: 0; left: 0; width: 100%; height: 100vh; background: radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%); }
   body { margin: 0 auto; max-width: 640px; padding: 16px 16px 112px; color: #ffffff; font: 16px/1.5 Figtree, Roboto, sans-serif; }
