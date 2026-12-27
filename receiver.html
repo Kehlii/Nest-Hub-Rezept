@@ -8,7 +8,8 @@
   @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  html, body { height: 100%; overflow: hidden; background: #000000; color: #ffffff; font-family: Figtree, Roboto, sans-serif; }
+  html { background: #07090f radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%); }
+  html, body { height: 100%; overflow: hidden; color: #ffffff; font-family: Figtree, Roboto, sans-serif; }
   body { display: flex; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px 24px 40px; }
   header { display: flex; align-items: center; margin-bottom: 18px; }
@@ -34,11 +35,11 @@
   nav svg { display: block; width: 34px; height: 34px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
   #progress { flex: 1; min-width: 0; padding: 0 28px; text-align: center; }
   #page { font-size: 24px; font-weight: 500; color: #cfcfcf; }
-  #bar { height: 4px; margin-top: 10px; border-radius: 2px; background: #333333; overflow: hidden; }
+  #bar { height: 4px; margin-top: 10px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
   #fill { height: 100%; border-radius: 2px; background: #ffffff; }
-  aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid #4a4a4a; }
+  aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid rgba(255, 255, 255, 0.22); }
   aside h2 { font-size: 26px; font-weight: 700; line-height: 44px; margin-bottom: 12px; }
-  #toggle, #clock, #portions button { width: 60px; height: 60px; padding: 0; border: 2px solid #757575; border-radius: 50%; background: #000000; color: #ffffff; }
+  #toggle, #clock, #portions button { width: 60px; height: 60px; padding: 0; border: 2px solid #75798a; border-radius: 50%; background: transparent; color: #ffffff; }
   #toggle { position: fixed; top: 16px; right: 20px; }
   #clock { flex: none; margin: -8px 0 -8px 16px; }
   #toggle:active, #clock:active, #portions button:active { background: #bdbdbd; color: #000000; }
@@ -56,14 +57,14 @@
   .time { display: inline-block; padding: 0 0.35em; line-height: 1.2; text-indent: 0; border: 2px solid #ffffff; border-radius: 0.6em; }
   .time.on { background: #ffffff; color: #000000; }
   #timers { display: flex; gap: 10px; margin-top: 14px; }
-  #timers button { flex: 1 1 0; min-width: 0; max-width: 300px; height: 64px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 2px solid #ffffff; border-radius: 20px; background: #000000; color: #ffffff; font-family: inherit; text-align: left; }
+  #timers button { flex: 1 1 0; min-width: 0; max-width: 300px; height: 64px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 2px solid #ffffff; border-radius: 20px; background: transparent; color: #ffffff; font-family: inherit; text-align: left; }
   #timers button.paused { border-color: #757575; color: #b0b0b0; }
   #timers span { display: block; max-width: 100%; font-size: 16px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #timers b { font-size: 26px; line-height: 30px; font-variant-numeric: tabular-nums; }
   #timers.many { gap: 6px; }
   #timers.many button { padding: 0 8px; border-radius: 16px; }
   #timers.many b { font-size: 19px; }
-  #panel { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 48px; background: #000000; text-align: center; }
+  #panel { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 48px; background: #07090f radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%); text-align: center; }
   #panel h2 { font-size: 34px; line-height: 1.2; }
   #panel .info { max-width: 860px; max-height: 4.05em; margin-top: 10px; overflow: hidden; font-size: 26px; line-height: 1.35; color: #cfcfcf; }
   #panel .big { margin: 14px 0 22px; font-size: 120px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
