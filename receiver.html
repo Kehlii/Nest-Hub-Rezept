@@ -145,28 +145,52 @@
     text.style.fontSize = font + 'px';
   }
   function fits() { return text.scrollWidth <= text.clientWidth + 1; }
-  function largestFont(cols, max, min) {
-    for (var f = max; f >= min; f -= 2) {
-      setLayout(cols, f);
-      if (fits()) return f;
+  // Umbrechen ist auf dem Hub teuer: Größen halbierend suchen und Ergebnisse merken.
+  var known = {};
+  function search(max, min, step, test) {
+    if (test(max)) return max;
+    var bad = 0, good = Math.floor((max - min) / step), last = good;
+    if (!test(max - good * step)) return 0;
+    while (good - bad > 1) {
+      var mid = (good + bad) >> 1;
+      last = mid;
+      if (test(max - mid * step)) good = mid; else bad = mid;
     }
-    return 0;
+    if (last !== good) test(max - good * step);
+    return max - good * step;
+  }
+  function largestFont(cols, max, min) {
+    var key = [cols, max, min, text.clientWidth, text.clientHeight, text.innerHTML].join('|');
+    if (known[key] === undefined) {
+      known[key] = search(max, min, 2, function (f) { setLayout(cols, f); return fits(); });
+    }
+    setLayout(cols, known[key] || min);
+    return known[key];
   }
 
   // Zutatenleiste: erst schmal versuchen, bei langen Listen breiter, zuletzt kleiner.
   function layoutIngredients() {
     if (aside.hidden) return true;
     var tries = [[320, 32, 22], [400, 28, TINY_FONT]];
-    for (var i = 0; i < tries.length; i++) {
+    function use(i, f) {
       aside.style.width = tries[i][0] + 'px';
       ingredients.className = i ? 'tight' : '';
       aside.classList.toggle('dense', i > 0);
-      for (var f = tries[i][1]; f >= tries[i][2]; f--) {
-        ingredients.style.fontSize = f + 'px';
-        if (ingredients.scrollHeight <= ingredients.clientHeight + 1) return true;
-      }
+      ingredients.style.fontSize = f + 'px';
     }
-    return false;
+    var key = [window.innerHeight, document.getElementById('portions').hidden, document.getElementById('count').textContent,
+      document.getElementById('amountNote').hidden, ingredients.innerHTML].join('|');
+    var hit = known[key];
+    for (var i = 0; !hit && i < tries.length; i++) {
+      var f = search(tries[i][1], tries[i][2], 1, function (size) {
+        use(i, size);
+        return ingredients.scrollHeight <= ingredients.clientHeight + 1;
+      });
+      if (f) hit = [i, f, true];
+    }
+    hit = known[key] = hit || [1, TINY_FONT, false];
+    use(hit[0], hit[1]);
+    return hit[2];
   }
 
   function layout() {
@@ -408,13 +432,15 @@
     });
   }
 
+  // Geprüft wird viermal pro Sekunde, neu gezeichnet nur bei geänderter Zahl.
+  function put(el, value) { if (el.textContent !== value) el.textContent = value; }
   function tick() {
-    [].forEach.call(strip.children, function (b) { b.lastChild.textContent = clock(Math.max(0, remaining(b.timer))); });
+    [].forEach.call(strip.children, function (b) { put(b.lastChild, clock(Math.max(0, remaining(b.timer)))); });
     var due = timers.filter(function (t) { return remaining(t) <= 0; })[0];
     if (due && !(open && open.alarm)) showAlarm(due);
     if (!open) return;
     var big = panel.querySelector('.big'), left = remaining(open.timer || {});
-    if (big && open.timer) big.textContent = open.alarm ? (left > -1000 ? '0:00' : '+' + clock(left + 999)) : clock(Math.max(0, left));
+    if (big && open.timer) put(big, open.alarm ? (left > -1000 ? '0:00' : '+' + clock(left + 999)) : clock(Math.max(0, left)));
     // Nach zwei Minuten verstummt der Alarm, die Anzeige bleibt.
     if (open.alarm && left > -120000 && Date.now() - lastBeep > 1800) { lastBeep = Date.now(); beep(3); }
   }
@@ -486,6 +512,7 @@
   setTheme(ownTheme() === '1');
 
   function render(m) {
+    known = {};
     setTheme(ownTheme() === null ? !!m.light : ownTheme() === '1');
     var list = String(m.ingredients || '').trim();
     body = String(m.text || '').trim();
@@ -541,20 +568,8 @@
   // Bedienung direkt am Hub: Pfeile antippen oder wischen.
   function turn(by) { if (page + by >= 0 && page + by < pages) showPage(page + by); }
   var start = null;
-  // Nicht auf "click" warten: Nach einem Wischen bleibt es beim nächsten Antippen sonst aus.
-  document.addEventListener('pointerdown', function (e) {
-    start = { x: e.clientX, y: e.clientY, hit: e.target.closest('button, .time, #ingredients p:not(.head)') };
-  });
-  document.addEventListener('pointercancel', function () { start = null; });
-  document.addEventListener('pointerup', function (e) {
-    if (!start) return;
-    var dx = e.clientX - start.x, dy = e.clientY - start.y, hit = start.hit;
-    start = null;
-    var swipe = Math.abs(dx) >= 60 && Math.abs(dx) > 1.5 * Math.abs(dy);
-    unlockSound();
-    if (open) { if (!swipe && hit && hit.action) hit.action(); return; }
-    if (swipe) { turn(dx < 0 ? 1 : -1); return; }
-    if (!hit) return;
+  // Diese Knöpfe wirken schon beim Berühren, das fühlt sich auf dem Hub direkter an.
+  function press(hit) {
     if (hit === toggle) toggleList();
     else if (hit === prev) turn(-1);
     else if (hit === next) turn(1);
@@ -562,7 +577,37 @@
     else if (hit.id === 'theme') toggleTheme();
     else if (hit.id === 'less') changeCount(-1);
     else if (hit.id === 'more') changeCount(1);
-    else if (hit.timer && hit.classList.contains('time')) {
+    else return false;
+    return true;
+  }
+  function swiped(e) {
+    var dx = e.clientX - start.x, dy = e.clientY - start.y;
+    return Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy) ? dx : 0;
+  }
+  // Nicht auf "click" warten: Nach einem Wischen bleibt es beim nächsten Antippen sonst aus.
+  document.addEventListener('pointerdown', function (e) {
+    start = null;
+    if (!e.isPrimary || e.button) return;
+    var hit = e.target.closest('button, .time, #ingredients p:not(.head)');
+    if (hit && hit.disabled) return;
+    if (!open && hit && press(hit)) return;
+    start = { x: e.clientX, y: e.clientY, hit: hit };
+  });
+  // Umblättern, sobald die Richtung klar ist, nicht erst beim Loslassen.
+  document.addEventListener('pointermove', function (e) {
+    var dx = start && !open && e.isPrimary && swiped(e);
+    if (dx) { start = null; turn(dx < 0 ? 1 : -1); }
+  });
+  document.addEventListener('pointercancel', function () { start = null; });
+  document.addEventListener('pointerup', function (e) {
+    unlockSound(); // Ton lässt sich erst beim Loslassen freischalten.
+    if (!start || !e.isPrimary) return;
+    var dx = swiped(e), hit = start.hit;
+    start = null;
+    if (open) { if (!dx && hit && hit.action) hit.action(); return; }
+    if (dx) { turn(dx < 0 ? 1 : -1); return; }
+    if (!hit) return;
+    if (hit.timer && hit.classList.contains('time')) {
       var running = timers.filter(function (t) { return t.key === hit.timer.key; })[0];
       if (running) showTimer(running); else startTimer(hit.timer);
     } else if (hit.timer) showTimer(hit.timer);
