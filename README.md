@@ -4,6 +4,7 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 - `index.html`: Bedienseite fürs Handy (Chrome auf Android)
 - `receiver.html`: Anzeige, die auf dem Nest Hub läuft
+- `kochen.js`: Zeiterkennung und Mengenumrechnung
 
 ## Einrichtung
 
@@ -22,6 +23,15 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 - Die Schrift wird so groß wie möglich gewählt. Zu langer Text wird in Seiten geteilt.
 
 **Rezept speichern** legt das Rezept unter **Meine Rezepte** ab, zunächst nur im Browser des Handys.
+
+## Koch-Cockpit am Hub (Touch-Betrieb)
+
+- **Timer aus dem Text**: Erkannte Zeiten wie `20 Minuten`, `1 Stunde 30 Minuten` oder `eine halbe Stunde` sind umrandet. Antippen startet den Timer, bei `10–12 Minuten` mit dem kleineren Wert.
+- **Eigene Timer** über das Uhr-Symbol. Bis zu sechs laufen gleichzeitig; Antippen öffnet Pause, +1 Min und Löschen.
+- **Portionen**: − und + rechnen die Mengen am Zeilenanfang der Zutaten um. Grundlage ist eine Zeile wie `für 4 Personen:`, sonst wird mit Faktoren gerechnet. Mengen und Zeiten im Text bleiben unverändert.
+- **Abhaken**: Zutat antippen.
+
+Timer laufen nur, solange die Seite auf dem Hub angezeigt wird. Wird das Casten beendet, klingelt nichts.
 
 ## GitHub-Sicherung
 
