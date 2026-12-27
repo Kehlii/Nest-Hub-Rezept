@@ -14,17 +14,17 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 ## Rezepte eingeben
 
-- **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon. Im Touch-Betrieb blendet der Pfeil oben rechts am Hub die Zutaten aus und wieder ein.
+- **Zutaten** stehen auf dem Hub in einer Leiste am rechten Rand, **Schritte oder Text** links davon. Der Pfeil oben rechts am Hub blendet die Zutaten aus und wieder ein.
 - Ein komplettes Rezept kann ins Textfeld eingefügt werden. Mit den Überschriften `Zutaten` und `Zubereitung` wird es automatisch aufgeteilt.
 - **Schritte einzeln anzeigen** zeigt immer nur einen Schritt; weiter geht es mit Pfeilen oder Wischen. Ausgeschaltet erscheint der ganze Text.
-- **Direkt am Hub blättern (Touch)**: Der Hub wechselt ganz zur Rezeptseite und reagiert auf Berührung. Das Handy kann dann nicht mitblättern, und für jedes neue Rezept wird der Hub neu ausgewählt. Ausgeschaltet blättert man am Handy, der Hub reagiert dann nicht auf Berührung.
+- Geblättert wird direkt am Hub. Über DashCast kann das Handy nicht mitblättern, und für jedes neue Rezept wird der Hub neu ausgewählt.
 - Als Schritt zählt eine nummerierte Zeile (`1. …`). Ohne Nummern zählt jeder Absatz, ohne Leerzeilen jede Zeile.
 - Zeilen mit `:` am Ende oder `# ` am Anfang werden Überschriften, Zeilen mit `- ` Listenpunkte.
 - Die Schrift wird so groß wie möglich gewählt. Zu langer Text wird in Seiten geteilt.
 
 **Rezept speichern** legt das Rezept unter **Meine Rezepte** ab, zunächst nur im Browser des Handys.
 
-## Koch-Cockpit am Hub (Touch-Betrieb)
+## Koch-Cockpit am Hub
 
 - **Timer aus dem Text**: Erkannte Zeiten wie `20 Minuten`, `1 Stunde 30 Minuten` oder `eine halbe Stunde` sind umrandet. Antippen startet den Timer, bei `10–12 Minuten` mit dem kleineren Wert.
 - **Eigene Timer** über das Uhr-Symbol. Bis zu sechs laufen gleichzeitig; Antippen öffnet Pause, +1 Min und Löschen.
