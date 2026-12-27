@@ -37,7 +37,7 @@ Timer laufen nur, solange die Seite auf dem Hub angezeigt wird. Wird das Casten 
 
 1. [Privates Repository](https://github.com/new?name=meine-rezepte&visibility=private) anlegen.
 2. [Fine-grained Token](https://github.com/settings/personal-access-tokens/new?name=Hub-Rezepte&contents=write) erstellen: **Only select repositories** mit nur diesem Repository, Berechtigung **Contents: Read and write**.
-3. Beides auf der Handy-Seite unter **GitHub-Sicherung** eintragen.
+3. Beides auf der Handy-Seite unter **Einstellungen → GitHub-Sicherung** eintragen.
 
 Die Rezepte liegen dann in `rezepte.json`. Offline gemachte Änderungen werden später nachgeholt. Wird dasselbe Rezept auf zwei Geräten geändert, gilt die zuletzt gesicherte Fassung; ältere stehen im Verlauf auf GitHub.
 
@@ -54,7 +54,7 @@ Damit lassen sich Handy und Hub gleichzeitig bedienen. Hilft auch, falls DashCas
 1. In der [Google Cast Developer Console](https://cast.google.com/publish) registrieren (einmalig 5 USD).
 2. **Add New Application → Custom Receiver** mit `https://kehlii.github.io/Nest-Hub-Rezept/receiver.html` anlegen.
 3. **Add New Device** mit der Seriennummer des Hubs wählen, warten, bis er bereit ist, und ihn neu starten.
-4. Die Application ID auf der Handy-Seite unter **Cast-Einstellungen** eintragen. Dort lässt sich dann auch **Hub wachhalten** einschalten.
+4. Die Application ID auf der Handy-Seite unter **Einstellungen → Cast-Einstellungen** eintragen. Dort lässt sich dann auch **Hub wachhalten** einschalten.
 
 ## Schrift
 

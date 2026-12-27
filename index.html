@@ -53,6 +53,13 @@
   summary { min-height: 48px; padding: 12px 0; cursor: pointer; font-weight: 500; }
   a { color: #ffffff; }
   .note { margin: 8px 0; font-size: 14px; color: #b0b0b0; }
+  #openSettings { display: block; width: 100%; margin-top: 28px; }
+  #syncProblem { color: #ffffff; }
+  dialog { width: calc(100% - 32px); max-width: 608px; max-height: calc(100% - 32px); padding: 0 20px 20px; overflow-y: auto; border: 1px solid #3a4256; border-radius: 24px; background: #0e1626; color: #ffffff; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+  .top { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: space-between; margin: 0 -20px; padding: 14px 20px; background: #0e1626; }
+  .top h2 { margin: 0; font-size: 22px; }
+  dialog details { margin-top: 12px; border-top: 1px solid #2a3040; }
   #saveSettings { margin-top: 8px; }
 </style>
 </head>
@@ -93,6 +100,12 @@
 <h2>Meine Rezepte</h2>
 <p id="empty">Noch nichts gespeichert.</p>
 <ul id="list"></ul>
+<p class="note" id="syncProblem" role="status" hidden></p>
+
+<button id="openSettings">Einstellungen</button>
+
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="top"><h2 id="dialogTitle">Einstellungen</h2><button id="closeSettings">Schließen</button></div>
 <p class="note" id="syncStatus" role="status"></p>
 <button id="syncNow" hidden>Jetzt abgleichen</button>
 
@@ -116,8 +129,10 @@
   <label for="appId">Eigene Cast Application ID (optional)</label>
   <input type="text" id="appId" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <label class="check"><input type="checkbox" role="switch" id="awake"> Hub wachhalten (experimentell, nur mit eigener ID)</label>
-  <button id="saveSettings">Einstellungen übernehmen</button>
+  <p class="note" id="castStatus" role="status"></p>
+  <button id="saveSettings">Übernehmen</button>
 </details>
+</dialog>
 
 <script>
 (function () {
@@ -400,11 +415,14 @@
     return sortRecipes(list);
   }
 
-  function showSync(text) {
+  function showSync(text, problem) {
     $('syncNow').hidden = !github;
     if (!github) text = 'Nur auf diesem Gerät gespeichert.';
     else if (queue.length) text += ' ' + (queue.length === 1 ? 'Eine Änderung ist' : queue.length + ' Änderungen sind') + ' noch nicht gesichert.';
     $('syncStatus').textContent = text;
+    // Auf der Hauptseite nur melden, wenn etwas nicht gesichert werden konnte.
+    $('syncProblem').hidden = !(github && problem);
+    $('syncProblem').textContent = problem ? text : '';
   }
 
   function attempt(gh, tries) {
@@ -431,7 +449,7 @@
     return attempt(github, 3).then(function () {
       showSync('Mit GitHub abgeglichen um ' + new Date().toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.');
     }, function (e) {
-      showSync(e.known ? e.message : 'Abgleich fehlgeschlagen (' + e.message + ').');
+      showSync(e.known ? e.message : 'Abgleich fehlgeschlagen (' + e.message + ').', true);
     }).then(function () { syncing = false; if (again) return sync(); });
   }
 
@@ -487,12 +505,16 @@
     showGithub(); showSync(''); $('ghStatus').textContent = 'Getrennt.';
   };
   $('syncNow').onclick = sync;
+  $('openSettings').onclick = function () { $('dialog').showModal(); };
+  $('closeSettings').onclick = function () { $('dialog').close(); };
+  // Antippen neben dem Fenster schließt es.
+  $('dialog').addEventListener('click', function (e) { if (e.target === $('dialog')) $('dialog').close(); });
   window.addEventListener('online', sync);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
 
   $('saveSettings').onclick = function () {
     var id = $('appId').value.trim().toUpperCase();
-    if (id && !/^[0-9A-F]{8}$/.test(id)) { say('Die Application ID hat 8 Zeichen (0–9, A–F).'); window.scrollTo(0, 0); return; }
+    if (id && !/^[0-9A-F]{8}$/.test(id)) { $('castStatus').textContent = 'Die Application ID hat 8 Zeichen (0–9, A–F).'; return; }
     store('settings', { appId: id, awake: $('awake').checked });
     location.reload();
   };
