@@ -33,6 +33,10 @@ Text vom Android-Handy vollflächig auf einem Google Nest Hub anzeigen.
 
 Timer laufen nur, solange die Seite auf dem Hub angezeigt wird. Wird das Casten beendet, klingelt nichts.
 
+## Heller Modus
+
+Der runde Knopf mit Sonne oder Mond schaltet um. Der Hub übernimmt die Einstellung vom Handy, bis dort selbst umgeschaltet wurde; danach behält er seine eigene.
+
 ## GitHub-Sicherung
 
 1. [Privates Repository](https://github.com/new?name=meine-rezepte&visibility=private) anlegen.

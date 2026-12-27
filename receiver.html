@@ -5,11 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hub-Rezepte Empfänger</title>
 <style>
+  :root {
+    --fg: #ffffff; --on-fg: #000000; --fg-hover: #dcdcdc; --press: #bdbdbd;
+    --soft: #cfcfcf; --muted: #b0b0b0; --mark: #9e9e9e; --faint: #8c8c8c;
+    --border: #757b8c; --line: rgba(255, 255, 255, 0.2); --track: rgba(255, 255, 255, 0.18);
+    --off: #666b78; --off-border: #3a3f4c; --hover: rgba(255, 255, 255, 0.1); --tap: rgba(255, 255, 255, 0.2);
+    --surface: #0e1626; --thumb: #4a5268; --thumb-hover: #667091; --alarm-soft: #333333;
+    --background: #07090f radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%);
+  }
+  :root.light {
+    --fg: #101827; --on-fg: #ffffff; --fg-hover: #2c3850; --press: #46526b;
+    --soft: #3c465a; --muted: #566074; --mark: #5f6980; --faint: #6b7488;
+    --border: #7b859a; --line: rgba(16, 24, 39, 0.18); --track: rgba(16, 24, 39, 0.16);
+    --off: #9aa3b5; --off-border: #c5cddb; --hover: rgba(16, 24, 39, 0.06); --tap: rgba(16, 24, 39, 0.14);
+    --surface: #f7f9fc; --thumb: #a3aec4; --thumb-hover: #7f8ba5; --alarm-soft: #cfd5e0;
+    --background: #f7f9fc radial-gradient(120% 110% at 0% 0%, #cbdcf6 0%, #e4edf9 45%, #f7f9fc 100%);
+  }
+  /* Der Knopf zeigt, wohin er umschaltet. */
+  .light .sun, :root:not(.light) .moon { display: none !important; }
   @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  html { background: #07090f radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%); }
-  html, body { height: 100%; overflow: hidden; color: #ffffff; font-family: Figtree, Roboto, sans-serif; }
+  html { background: var(--background); }
+  html, body { height: 100%; overflow: hidden; color: var(--fg); font-family: Figtree, Roboto, sans-serif; }
   body { display: flex; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px 24px 40px; }
   header { display: flex; align-items: center; margin-bottom: 18px; }
@@ -21,63 +39,63 @@
   p.head { font-weight: 700; break-after: avoid; }
   #text p.item { padding-left: 1em; text-indent: -1em; }
   #text p.num { padding-left: 1.5em; margin-bottom: 0.3em; position: relative; }
-  #text p.num > span:first-child { position: absolute; left: 0; font-weight: 700; color: #9e9e9e; }
+  #text p.num > span:first-child { position: absolute; left: 0; font-weight: 700; color: var(--mark); }
   /* Das Cast-System legt dieses Element über die Seite; es schluckt sonst jede Berührung. */
   touch-controls { display: none !important; pointer-events: none !important; }
   nav { display: flex; align-items: center; margin-top: 14px; }
-  nav button { width: 72px; height: 72px; padding: 0; border: 2px solid #ffffff; border-radius: 50%; background: #ffffff; color: #000000; }
-  nav #prev { background: transparent; color: #ffffff; }
-  nav button:active { background: #bdbdbd; color: #000000; }
-  nav #prev:disabled, nav #next:disabled { background: transparent; border-color: #3a3a3a; color: #5c5c5c; }
+  nav button { width: 72px; height: 72px; padding: 0; border: 2px solid var(--fg); border-radius: 50%; background: var(--fg); color: var(--on-fg); }
+  nav #prev { background: transparent; color: var(--fg); }
+  nav button:active { background: var(--press); color: var(--on-fg); }
+  nav #prev:disabled, nav #next:disabled { background: transparent; border-color: var(--off-border); color: var(--off); }
   nav svg { display: block; width: 34px; height: 34px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
   #progress { flex: 1; min-width: 0; padding: 0 28px; text-align: center; }
-  #page { font-size: 24px; font-weight: 500; color: #cfcfcf; }
-  #bar { height: 4px; margin-top: 10px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
-  #fill { height: 100%; border-radius: 2px; background: #ffffff; }
-  aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid rgba(255, 255, 255, 0.22); }
+  #page { font-size: 24px; font-weight: 500; color: var(--soft); }
+  #bar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--track); overflow: hidden; }
+  #fill { height: 100%; border-radius: 2px; background: var(--fg); }
+  aside { display: flex; flex-direction: column; margin: 24px 0; padding: 0 28px 0 32px; border-left: 1px solid var(--line); }
   aside h2 { font-size: 26px; font-weight: 700; line-height: 44px; margin-bottom: 12px; }
-  #toggle, #clock, #portions button { width: 60px; height: 60px; padding: 0; border: 2px solid #75798a; border-radius: 50%; background: transparent; color: #ffffff; }
+  #toggle, #clock, #theme, #portions button { width: 60px; height: 60px; padding: 0; border: 2px solid var(--border); border-radius: 50%; background: transparent; color: var(--fg); }
   #toggle { position: fixed; top: 16px; right: 20px; }
-  #clock { flex: none; margin: -8px 0 -8px 16px; }
-  #toggle:active, #clock:active, #portions button:active { background: #bdbdbd; color: #000000; }
-  #toggle svg, #clock svg, #portions svg { display: block; width: 28px; height: 28px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  #clock, #theme { flex: none; margin: -8px 0 -8px 12px; }
+  #toggle:active, #clock:active, #theme:active, #portions button:active { background: var(--press); color: var(--on-fg); }
+  #toggle svg, #clock svg, #theme svg, #portions svg { display: block; width: 28px; height: 28px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
   .collapsed #toggle svg { transform: rotate(180deg); }
   .collapsed header { padding-right: 60px; }
   #portions { display: flex; align-items: center; margin-top: 12px; }
   #portions span { flex: 1; text-align: center; font-size: 22px; font-weight: 500; line-height: 1.15; }
-  #portions button:disabled { border-color: #3a3a3a; color: #5c5c5c; }
+  #portions button:disabled { border-color: var(--off-border); color: var(--off); }
   .dense #portions { margin-top: 6px; }
   .dense #portions button { width: 48px; height: 48px; }
-  #amountNote { margin-top: 10px; font-size: 17px; line-height: 1.25; color: #b0b0b0; }
-  #ingredients p.done { color: #7a7a7a; text-decoration: line-through; }
+  #amountNote { margin-top: 10px; font-size: 17px; line-height: 1.25; color: var(--muted); }
+  #ingredients p.done { color: var(--faint); text-decoration: line-through; }
   /* Zeitangaben im Text: antippen startet einen Timer. */
-  .time { display: inline-block; padding: 0 0.35em; line-height: 1.2; text-indent: 0; border: 2px solid #ffffff; border-radius: 0.6em; }
-  .time.on { background: #ffffff; color: #000000; }
+  .time { display: inline-block; padding: 0 0.35em; line-height: 1.2; text-indent: 0; border: 2px solid var(--fg); border-radius: 0.6em; }
+  .time.on { background: var(--fg); color: var(--on-fg); }
   #timers { display: flex; gap: 10px; margin-top: 14px; }
-  #timers button { flex: 1 1 0; min-width: 0; max-width: 300px; height: 64px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 2px solid #ffffff; border-radius: 20px; background: transparent; color: #ffffff; font-family: inherit; text-align: left; }
-  #timers button.paused { border-color: #757575; color: #b0b0b0; }
+  #timers button { flex: 1 1 0; min-width: 0; max-width: 300px; height: 64px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; border: 2px solid var(--fg); border-radius: 20px; background: transparent; color: var(--fg); font-family: inherit; text-align: left; }
+  #timers button.paused { border-color: var(--border); color: var(--muted); }
   #timers span { display: block; max-width: 100%; font-size: 16px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #timers b { font-size: 26px; line-height: 30px; font-variant-numeric: tabular-nums; }
   #timers.many { gap: 6px; }
   #timers.many button { padding: 0 8px; border-radius: 16px; }
   #timers.many b { font-size: 19px; }
-  #panel { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 48px; background: #07090f radial-gradient(120% 110% at 0% 0%, #1b2a4a 0%, #0e1626 45%, #07090f 100%); text-align: center; }
+  #panel { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 48px; background: var(--background); text-align: center; }
   #panel h2 { font-size: 34px; line-height: 1.2; }
-  #panel .info { max-width: 860px; max-height: 4.05em; margin-top: 10px; overflow: hidden; font-size: 26px; line-height: 1.35; color: #cfcfcf; }
+  #panel .info { max-width: 860px; max-height: 4.05em; margin-top: 10px; overflow: hidden; font-size: 26px; line-height: 1.35; color: var(--soft); }
   #panel .big { margin: 14px 0 22px; font-size: 120px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   #panel .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
   #panel .buttons.grid { width: 780px; margin: 26px 0; }
-  #panel button { min-width: 150px; height: 76px; padding: 0 30px; border: 2px solid #757575; border-radius: 38px; background: transparent; color: #ffffff; font: 600 26px/1 Figtree, Roboto, sans-serif; }
+  #panel button { min-width: 150px; height: 76px; padding: 0 30px; border: 2px solid var(--border); border-radius: 38px; background: transparent; color: var(--fg); font: 600 26px/1 Figtree, Roboto, sans-serif; }
   #panel .grid button { min-width: 0; width: 180px; }
-  #panel button.main { background: #ffffff; border-color: #ffffff; color: #000000; }
-  #panel button:active { background: #bdbdbd; color: #000000; }
-  #panel.alarm { background: #ffffff; color: #000000; }
-  #panel.alarm .info { color: #333333; }
-  #panel.alarm button { border-color: #000000; color: #000000; }
-  #panel.alarm button.main { background: #000000; color: #ffffff; }
+  #panel button.main { background: var(--fg); border-color: var(--fg); color: var(--on-fg); }
+  #panel button:active { background: var(--press); color: var(--on-fg); }
+  #panel.alarm { background: var(--fg); color: var(--on-fg); }
+  #panel.alarm .info { color: var(--alarm-soft); }
+  #panel.alarm button { border-color: var(--on-fg); color: var(--on-fg); }
+  #panel.alarm button.main { background: var(--on-fg); color: var(--fg); }
   #ingredients { flex: 1; min-height: 0; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
   #ingredients p { position: relative; padding: 0.22em 0 0.22em 0.95em; }
-  #ingredients p:not(.head)::before { content: "•"; position: absolute; left: 0; color: #9e9e9e; }
+  #ingredients p:not(.head)::before { content: "•"; position: absolute; left: 0; color: var(--mark); }
   #ingredients.tight { line-height: 1.2; }
   #ingredients.tight p { padding-top: 0.06em; padding-bottom: 0.06em; }
   #ingredients p.head { padding-left: 0; padding-top: 0.6em; }
@@ -86,7 +104,7 @@
 </head>
 <body>
 <main>
-  <header hidden><h1 id="title"></h1><button id="clock" aria-label="Neuer Timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg></button></header>
+  <header hidden><h1 id="title"></h1><button id="theme" aria-label="Hell oder dunkel"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button><button id="clock" aria-label="Neuer Timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg></button></header>
   <div id="view"><div id="text"></div></div>
   <div id="timers" hidden></div>
   <nav hidden>
@@ -457,7 +475,18 @@
       }));
   }
 
+  // Der Hub folgt dem Handy, bis hier selbst umgeschaltet wurde. Diese Wahl merkt er sich.
+  function ownTheme() { try { return preview ? null : localStorage.getItem('cockpit.light'); } catch (e) { return null; } }
+  function setTheme(light) { document.documentElement.classList.toggle('light', light); }
+  function toggleTheme() {
+    var light = !document.documentElement.classList.contains('light');
+    setTheme(light);
+    try { localStorage.setItem('cockpit.light', light ? '1' : '0'); } catch (e) { /* gilt dann nur bis zum Neuladen */ }
+  }
+  setTheme(ownTheme() === '1');
+
   function render(m) {
+    setTheme(ownTheme() === null ? !!m.light : ownTheme() === '1');
     var list = String(m.ingredients || '').trim();
     body = String(m.text || '').trim();
     if (!body) { body = list; list = ''; }
@@ -530,6 +559,7 @@
     else if (hit === prev) turn(-1);
     else if (hit === next) turn(1);
     else if (hit.id === 'clock') newTimer();
+    else if (hit.id === 'theme') toggleTheme();
     else if (hit.id === 'less') changeCount(-1);
     else if (hit.id === 'more') changeCount(1);
     else if (hit.timer && hit.classList.contains('time')) {
